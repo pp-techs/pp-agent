@@ -14,6 +14,19 @@
   padding-left: 1.5rem;
 }
 
+/* Pin table headers to the top of Streamdown's scrollable table container. */
+[data-streamdown="table-header"],
+[data-streamdown="table-header-cell"] {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--muted);
+}
+
+[data-streamdown="table-header-cell"] {
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
 /* A notice that only matters when it lasts: hidden for its first moments, then fades in. */
 @keyframes pp-delayed-reveal {
   from {

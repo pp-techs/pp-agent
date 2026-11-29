@@ -177,7 +177,7 @@ export function ResearchBanner({ bridge }: { bridge: DesktopBridge }) {
               <div className="mt-3 border-t pt-3">
                 {report.data ? (
                   <div className="text-sm">
-                    <Markdown>{report.data.markdown}</Markdown>
+                    <Markdown sources={run.sources}>{report.data.markdown}</Markdown>
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">{t("research.loadingReport")}</p>

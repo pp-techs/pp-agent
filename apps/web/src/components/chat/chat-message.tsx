@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { ChatMessage, ChatPart } from "@workspace/shared";
+import type { ChatMessage, ChatPart, ResearchSource } from "@workspace/shared";
 import {
   Attachment,
   AttachmentContent,
@@ -9,6 +9,8 @@ import {
 import { Badge } from "@workspace/ui/components/badge";
 import { Bubble, BubbleContent } from "@workspace/ui/components/bubble";
 import { Button } from "@workspace/ui/components/button";
+import { CodeBlock, CodeBlockContent } from "@workspace/ui/components/code-block";
+import { Marker, MarkerContent } from "@workspace/ui/components/marker";
 import { Message, MessageContent, MessageFooter } from "@workspace/ui/components/message";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import {
@@ -38,8 +40,14 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
+import { ChangedFilesTrace, extractChangedFiles } from "@/components/chat/changed-files-trace";
 import { InlineImage } from "@/components/chat/inline-image";
 import { MessageEditor } from "@/components/chat/message-editor";
+import {
+  SourcesTrace,
+  extractMessageSources,
+  extractTrailingSourcesBlock,
+} from "@/components/chat/sources-trace";
 import { useChatThread } from "@/components/chat/chat-thread-context";
 import { ToolStep } from "@/components/chat/tool-step";
 import { formatDuration } from "@/lib/format-duration";
@@ -143,19 +151,43 @@ function ErrorNotice({ message }: { message: ChatMessage }) {
     );
   }
 
+  if (!errorDetail) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-destructive">
+        <CircleAlertIcon className="size-4 shrink-0" />
+        <span>{error}</span>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex items-center gap-2 text-sm text-destructive">
-      <CircleAlertIcon className="size-4 shrink-0" />
-      <span>{error}</span>
-      {errorDetail && (
-        <ActionButton
-          label={copied ? t("message.actions.copied") : t("message.actions.copyError")}
-          onClick={copy}
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-        </ActionButton>
-      )}
-    </div>
+    <Trace>
+      <TraceCollapsible>
+        <div className="flex items-center gap-1">
+          <TraceCollapsibleTrigger>
+            <TraceLine status="error">
+              <TraceIcon>
+                <CircleAlertIcon />
+              </TraceIcon>
+              <TraceTitle>{error}</TraceTitle>
+            </TraceLine>
+          </TraceCollapsibleTrigger>
+          <ActionButton
+            label={copied ? t("message.actions.copied") : t("message.actions.copyError")}
+            onClick={copy}
+          >
+            {copied ? <CheckIcon /> : <CopyIcon />}
+          </ActionButton>
+        </div>
+        <TraceCollapsibleContent>
+          <CodeBlock size="sm">
+            <CodeBlockContent wrap className="max-h-56">
+              {errorDetail}
+            </CodeBlockContent>
+          </CodeBlock>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 
@@ -278,7 +310,7 @@ function ThinkingStep({ text, running }: { text: string; running: boolean }) {
   );
 }
 
-type StepKind = "commands" | "reads" | "edits" | "others";
+type StepKind = "commands" | "reads" | "edits" | "searches" | "pages" | "others";
 
 const STEP_KIND: Record<string, StepKind> = {
   bash: "commands",
@@ -292,11 +324,20 @@ const STEP_KIND: Record<string, StepKind> = {
   write: "edits",
   edit: "edits",
   office_edit: "edits",
+  web_search: "searches",
+  web_fetch: "pages",
 };
 
 /** What a run of steps did, counted by kind, for the one line it collapses to. */
 function summarizeSteps(parts: StepPart[], t: TFunction<"chat">) {
-  const counts: Record<StepKind, number> = { commands: 0, reads: 0, edits: 0, others: 0 };
+  const counts: Record<StepKind, number> = {
+    commands: 0,
+    reads: 0,
+    edits: 0,
+    searches: 0,
+    pages: 0,
+    others: 0,
+  };
   let thought = false;
   let failed = 0;
   for (const part of parts) {
@@ -307,7 +348,7 @@ function summarizeSteps(parts: StepPart[], t: TFunction<"chat">) {
     counts[STEP_KIND[part.name] ?? "others"]++;
     if (part.status === "error") failed++;
   }
-  const phrases = (["commands", "reads", "edits", "others"] as const)
+  const phrases = (["commands", "searches", "pages", "reads", "edits", "others"] as const)
     .filter((kind) => counts[kind] > 0)
     .map((kind) => t(`steps.${kind}`, { count: counts[kind] }));
   if (thought) phrases.unshift(t("message.thought"));
@@ -464,20 +505,30 @@ function PendingUserMessage({ message }: { message: ChatMessage }) {
 function CompactionDivider() {
   const { t } = useTranslation("chat");
   return (
-    <div role="separator" className="flex items-center gap-3 text-xs text-muted-foreground">
-      <div className="h-px flex-1 bg-border" />
-      <span>{t("message.compacted")}</span>
-      <div className="h-px flex-1 bg-border" />
-    </div>
+    <Marker role="separator" variant="separator" className="text-xs">
+      <MarkerContent>{t("message.compacted")}</MarkerContent>
+    </Marker>
   );
 }
 
 /** Thinking, tool steps and text of a reply, in order. */
-function Blocks({ blocks, streaming }: { blocks: Block[]; streaming: boolean }) {
+function Blocks({
+  blocks,
+  streaming,
+  sources,
+}: {
+  blocks: Block[];
+  streaming: boolean;
+  sources?: ResearchSource[];
+}) {
   return blocks.map((block, index) => {
     if (block.kind === "text") {
       return (
-        <Markdown key={index} streaming={streaming && index === blocks.length - 1}>
+        <Markdown
+          key={index}
+          streaming={streaming && index === blocks.length - 1}
+          sources={sources}
+        >
           {block.text}
         </Markdown>
       );
@@ -570,17 +621,63 @@ function AssistantMessage({
   workedMs?: number;
 }) {
   const { tooltips, onPointerEnter } = useActionTooltips(last);
+  const researchSources = useChatStore((state) => state.research?.sources);
   const blocks = toBlocks(message.parts);
   // A finished run keeps only its answer in view: the text after the last step.
   const folded = earlier !== undefined;
   const lastSteps = blocks.findLastIndex((block) => block.kind === "steps");
   const inside = folded ? blocks.slice(0, lastSteps + 1) : [];
   const shown = folded ? blocks.slice(lastSteps + 1) : blocks;
+  const runMessages = React.useMemo(
+    () => (earlier ? [...earlier, message] : [message]),
+    [earlier, message],
+  );
+  // Once finished, lift a trailing `Nguồn:` / `Sources:` URL list out of the markdown so it renders
+  // cleanly in SourcesTrace and powers inline `[n]` citation hover cards in the reply body.
+  const { displayBlocks, textSources } = React.useMemo(() => {
+    if (streaming) return { displayBlocks: shown, textSources: [] as ResearchSource[] };
+    const lastTextIndex = shown.findLastIndex((block) => block.kind === "text");
+    if (lastTextIndex === -1) return { displayBlocks: shown, textSources: [] as ResearchSource[] };
+    const target = shown[lastTextIndex]!;
+    if (target.kind !== "text") {
+      return { displayBlocks: shown, textSources: [] as ResearchSource[] };
+    }
+    const extracted = extractTrailingSourcesBlock(target.text);
+    if (extracted.sources.length === 0) {
+      return { displayBlocks: shown, textSources: [] as ResearchSource[] };
+    }
+    const next = shown
+      .map((block, idx) =>
+        idx === lastTextIndex ? { kind: "text" as const, text: extracted.body } : block,
+      )
+      .filter((block) => block.kind !== "text" || block.text.length > 0);
+    return { displayBlocks: next, textSources: extracted.sources };
+  }, [streaming, shown]);
+  const inlineSources = React.useMemo(() => {
+    if (textSources.length === 0) return researchSources;
+    if (!researchSources || researchSources.length === 0) return textSources;
+    const byNumber = new Map<number, ResearchSource>();
+    for (const source of researchSources) byNumber.set(source.n, source);
+    for (const source of textSources) {
+      if (!byNumber.has(source.n)) byNumber.set(source.n, source);
+    }
+    return [...byNumber.values()];
+  }, [researchSources, textSources]);
+  const sources = React.useMemo(
+    () => (streaming ? [] : extractMessageSources(runMessages, researchSources, textSources)),
+    [streaming, runMessages, researchSources, textSources],
+  );
+  const changedFiles = React.useMemo(
+    () => (streaming ? [] : extractChangedFiles(runMessages)),
+    [streaming, runMessages],
+  );
   return (
     <Message onPointerEnter={onPointerEnter}>
       <MessageContent className="gap-3">
         {folded && <RunCollapse earlier={earlier} blocks={inside} workedMs={workedMs} />}
-        <Blocks blocks={shown} streaming={streaming} />
+        <Blocks blocks={displayBlocks} streaming={streaming} sources={inlineSources} />
+        {sources.length > 0 && <SourcesTrace sources={sources} />}
+        {changedFiles.length > 0 && <ChangedFilesTrace files={changedFiles} />}
         {message.error && <ErrorNotice message={message} />}
         {!streaming && (last || blocks.some((block) => block.kind === "text")) && (
           <MessageActions

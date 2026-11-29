@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { ChatMessage, DesktopBridge } from "@workspace/shared";
+import { Marker, MarkerContent, MarkerIcon } from "@workspace/ui/components/marker";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -189,13 +190,14 @@ export function ChatThread({ bridge }: { bridge: DesktopBridge }) {
                 </MessageScrollerItem>
               ))}
               {(sending || waiting) && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  <Spinner className="size-4" />
-                  <span>{sending ? t("message.sending") : t("message.thinking")}</span>
-                </div>
+                <Marker role="status">
+                  <MarkerIcon>
+                    <Spinner />
+                  </MarkerIcon>
+                  <MarkerContent className="shimmer motion-reduce:shimmer-none">
+                    {sending ? t("message.sending") : t("message.thinking")}
+                  </MarkerContent>
+                </Marker>
               )}
             </MessageScrollerContent>
           </MessageScrollerViewport>

@@ -56,6 +56,8 @@
     "commands_other": "chạy {{count}} lệnh",
     "reads_other": "đọc {{count}} tệp",
     "edits_other": "sửa {{count}} tệp",
+    "searches_other": "tìm trên web {{count}} lần",
+    "pages_other": "đọc {{count}} trang",
     "others_other": "dùng {{count}} công cụ",
     "failed": "{{count}} lỗi"
   },
@@ -70,6 +72,9 @@
     "skill": "Kỹ năng: {{name}}",
     "attachedImage": "Hình ảnh đính kèm",
     "compacted": "Các tin nhắn trước đó đã được tóm tắt",
+    "sources_other": "Đã dùng {{count}} nguồn",
+    "changedFiles_other": "Đã thay đổi {{count}} tệp",
+    "openFile": "Mở {{path}}",
     "markdownFailed": "Không tải được phần định dạng văn bản.",
     "markdownRetry": "Tải lại",
     "actions": {
@@ -305,9 +310,20 @@
       "pattern": "một mẫu",
       "text": "văn bản",
       "page": "một trang",
+      "query": "trên web",
       "app": "một ứng dụng"
     },
     "titles": {
+      "webSearch": {
+        "active": "Đang tìm trên web “{{target}}”",
+        "done": "Đã tìm trên web “{{target}}”",
+        "notDone": "Tìm trên web “{{target}}”"
+      },
+      "webFetch": {
+        "active": "Đang đọc {{target}}",
+        "done": "Đã đọc {{target}}",
+        "notDone": "Đọc {{target}}"
+      },
       "read": {
         "active": "Đang đọc {{target}}",
         "done": "Đã đọc {{target}}",

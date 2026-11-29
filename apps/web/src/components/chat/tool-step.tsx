@@ -26,6 +26,7 @@ import {
   TraceTitle,
 } from "@workspace/ui/components/trace";
 import {
+  ArrowUpRightIcon,
   BanIcon,
   BlocksIcon,
   BotIcon,
@@ -54,8 +55,10 @@ import { useTranslation } from "react-i18next";
 
 import { useChatThread } from "@/components/chat/chat-thread-context";
 import { HelperStatusIcon } from "@/components/chat/helper-status";
+import { parseWebSearchResults, type WebSearchHit } from "@/components/chat/sources-trace";
 import { appLabel } from "@/lib/app-label";
 import { mayRun } from "@/lib/bridge";
+import { sourceHost } from "@/lib/research";
 
 type ToolPart = Extract<ChatPart, { type: "tool" }>;
 
@@ -85,6 +88,8 @@ const ICONS: Record<string, LucideIcon> = {
   schedule_manage: CalendarClockIcon,
   skill_manage: BookOpenIcon,
   browser: GlobeIcon,
+  web_search: SearchIcon,
+  web_fetch: GlobeIcon,
   computer: MonitorIcon,
   office_read: FileTextIcon,
   office_edit: SaveIcon,
@@ -220,6 +225,18 @@ function stepTitle(part: ToolPart, t: TFunction<"chat">) {
       return t(`toolStep.titles.skillManage.${state}`);
     case "browser":
       return browserTitle(part.args, state, t);
+    case "web_search": {
+      const query = stringArg(part.args, "query")?.trim();
+      return t(`toolStep.titles.webSearch.${state}`, {
+        target: query || t("toolStep.fallbacks.query"),
+      });
+    }
+    case "web_fetch": {
+      const url = stringArg(part.args, "url")?.trim() ?? "";
+      return t(`toolStep.titles.webFetch.${state}`, {
+        target: url ? sourceHost(url) : t("toolStep.fallbacks.page"),
+      });
+    }
     case "computer":
       return computerTitle(part.args, state, t);
   }
@@ -383,6 +400,40 @@ function HelperProgress({ helpers }: { helpers: HelperProgress[] }) {
   );
 }
 
+function WebSearchResultsList({ hits }: { hits: WebSearchHit[] }) {
+  return (
+    <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
+      {hits.map((hit) => {
+        const host = sourceHost(hit.url);
+        return (
+          <li key={hit.url} className="min-w-0">
+            <a
+              href={hit.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group/hit flex flex-col gap-0.5 rounded-md py-0.5 text-sm transition-colors hover:text-foreground"
+            >
+              <div className="flex items-center gap-1.5 min-w-0">
+                <GlobeIcon className="size-3.5 shrink-0 text-muted-foreground/70" />
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover/hit:text-foreground">
+                  {hit.title}
+                </span>
+                <span className="hidden shrink-0 text-xs text-muted-foreground/70 sm:inline">
+                  {hit.age ? `${host} · ${hit.age}` : host}
+                </span>
+                <ArrowUpRightIcon className="size-3.5 shrink-0 opacity-60 transition-opacity group-hover/hit:opacity-100" />
+              </div>
+              {hit.snippet && (
+                <p className="line-clamp-2 pl-5 text-xs text-muted-foreground/80">{hit.snippet}</p>
+              )}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ToolStep({ part }: { part: ToolPart }) {
   const { t } = useTranslation("chat");
   const { state } = useChatThread();
@@ -415,16 +466,22 @@ export function ToolStep({ part }: { part: ToolPart }) {
 
   // While the helpers work, their status is shown under the step; the summaries replace it at the end.
   const helperWorking = part.name === DELEGATE_TASK_TOOL && part.status === "running";
+  const searchHits =
+    part.name === "web_search" && part.output ? parseWebSearchResults(part.output) : [];
   const step =
     part.output && !helperWorking ? (
       <TraceCollapsible>
         <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <CodeBlock size="sm">
-            <CodeBlockContent wrap className="max-h-64">
-              {part.output}
-            </CodeBlockContent>
-          </CodeBlock>
+          {searchHits.length > 0 ? (
+            <WebSearchResultsList hits={searchHits} />
+          ) : (
+            <CodeBlock size="sm">
+              <CodeBlockContent wrap className="max-h-64">
+                {part.output}
+              </CodeBlockContent>
+            </CodeBlock>
+          )}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     ) : (
