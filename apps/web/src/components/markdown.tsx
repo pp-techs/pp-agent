@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { ResearchSource } from "@workspace/shared";
 import { useTranslation } from "react-i18next";
 
 // The renderer carries streamdown (about 500 KB), which the first screen does not need: the
@@ -66,7 +67,15 @@ class RendererBoundary extends React.Component<
  * Markdown as it reads. A message drawn before the renderer has loaded (a chat restored at
  * startup) holds its place, invisible, rather than showing the raw markup for a moment.
  */
-export function Markdown({ children, streaming }: { children: string; streaming?: boolean }) {
+export function Markdown({
+  children,
+  streaming,
+  sources,
+}: {
+  children: string;
+  streaming?: boolean;
+  sources?: ResearchSource[];
+}) {
   return (
     <RendererBoundary text={children}>
       <React.Suspense
@@ -76,7 +85,9 @@ export function Markdown({ children, streaming }: { children: string; streaming?
           </div>
         }
       >
-        <Renderer streaming={streaming}>{children}</Renderer>
+        <Renderer streaming={streaming} sources={sources}>
+          {children}
+        </Renderer>
       </React.Suspense>
     </RendererBoundary>
   );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { ResearchSource } from "@workspace/shared";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -9,12 +10,14 @@ import {
   CodeBlockTitle,
 } from "@workspace/ui/components/code-block";
 import {
+  defaultComponents,
   defaultRehypePlugins,
   Streamdown,
   useIsCodeFenceIncomplete,
   type ExtraProps,
 } from "streamdown";
 
+import { renderCitationsInChildren } from "@/components/chat/inline-citation";
 import { isVisualLanguage, VisualCodeBlock } from "@/components/visual-preview";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 
@@ -77,7 +80,7 @@ function MarkdownCode({
   );
 }
 
-const components = { code: MarkdownCode };
+const baseComponents = { code: MarkdownCode };
 
 type RehypePlugins = NonNullable<React.ComponentProps<typeof Streamdown>["rehypePlugins"]>;
 
@@ -102,13 +105,49 @@ const rehypePlugins = [
   ],
 ] as RehypePlugins;
 
+function wrapWithCitations<Tag extends "p" | "li" | "td" | "blockquote">(
+  tag: Tag,
+  sourceMap: ReadonlyMap<number, ResearchSource>,
+  known: ReadonlySet<number>,
+) {
+  const Base = (defaultComponents[tag] ?? tag) as React.ComponentType<
+    React.ComponentProps<Tag> & ExtraProps
+  >;
+  return function CitationElement({ children, ...props }: React.ComponentProps<Tag> & ExtraProps) {
+    return (
+      <Base {...(props as React.ComponentProps<Tag> & ExtraProps)}>
+        {renderCitationsInChildren(children, sourceMap, known)}
+      </Base>
+    );
+  };
+}
+
 export function MarkdownRenderer({
   children,
   streaming,
+  sources,
 }: {
   children: string;
   streaming?: boolean;
+  sources?: ResearchSource[];
 }) {
+  const components = React.useMemo(() => {
+    if (!sources || sources.length === 0) return baseComponents;
+    const sourceMap = new Map<number, ResearchSource>();
+    const known = new Set<number>();
+    for (const source of sources) {
+      sourceMap.set(source.n, source);
+      known.add(source.n);
+    }
+    return {
+      ...baseComponents,
+      p: wrapWithCitations("p", sourceMap, known),
+      li: wrapWithCitations("li", sourceMap, known),
+      td: wrapWithCitations("td", sourceMap, known),
+      blockquote: wrapWithCitations("blockquote", sourceMap, known),
+    };
+  }, [sources]);
+
   return (
     <Streamdown
       controls={false}

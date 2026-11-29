@@ -59,6 +59,10 @@
     "reads_other": "read {{count}} files",
     "edits_one": "edited {{count}} file",
     "edits_other": "edited {{count}} files",
+    "searches_one": "searched the web {{count}} time",
+    "searches_other": "searched the web {{count}} times",
+    "pages_one": "read {{count}} page",
+    "pages_other": "read {{count}} pages",
     "others_one": "used {{count}} tool",
     "others_other": "used {{count}} tools",
     "failed": "{{count}} failed"
@@ -74,6 +78,11 @@
     "skill": "Skill: {{name}}",
     "attachedImage": "Attached image",
     "compacted": "Earlier messages summarized",
+    "sources_one": "Used {{count}} source",
+    "sources_other": "Used {{count}} sources",
+    "changedFiles_one": "Changed {{count}} file",
+    "changedFiles_other": "Changed {{count}} files",
+    "openFile": "Open {{path}}",
     "markdownFailed": "The formatted text could not load.",
     "markdownRetry": "Reload",
     "actions": {
@@ -309,9 +318,20 @@
       "pattern": "a pattern",
       "text": "text",
       "page": "a page",
+      "query": "the web",
       "app": "an app"
     },
     "titles": {
+      "webSearch": {
+        "active": "Searching the web for “{{target}}”",
+        "done": "Searched the web for “{{target}}”",
+        "notDone": "Search the web for “{{target}}”"
+      },
+      "webFetch": {
+        "active": "Reading {{target}}",
+        "done": "Read {{target}}",
+        "notDone": "Read {{target}}"
+      },
       "read": {
         "active": "Reading {{target}}",
         "done": "Read {{target}}",
