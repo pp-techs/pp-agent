@@ -29,11 +29,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.38.0";
+const VERSION = "0.68.0";
 
 const MAC = [
   "darwin-universal-binary.tar.gz",
-  "2bb8dc4a7e69185ffd04c4a9c0eab590bd2c54b72c2c1be13ab675be4f487732",
+  "d5db0479f33a7a802317d9c6824eaae720f426d14742408d63392fd45fcff8e4",
   ["cua-driver"],
 ];
 
@@ -43,13 +43,13 @@ const ASSETS = {
   "darwin-x64": MAC,
   "win32-x64": [
     "windows-x86_64-binary.zip",
-    "5edaa74d0afa1b55a9668dbc4f32736507bd2bd4d75b18ca1dc8881bb12402b5",
+    "44704faba1e013e3859c8c11500e77d3303950c32634fd8980473516e5ba69ea",
     // cua-driver-uia.exe reads UI Automation trees for cua-driver.exe.
     ["cua-driver.exe", "cua-driver-uia.exe"],
   ],
   "win32-arm64": [
     "windows-arm64-binary.zip",
-    "d25c8ebfffb34e4c095ea170baf47b87c35dc0d1116f42e46b39df2bcbff8700",
+    "9d70f260769b8f80e407b45616acf3007dd1b324a58011a16e8b43d9ccac6ea5",
     ["cua-driver.exe", "cua-driver-uia.exe"],
   ],
 };

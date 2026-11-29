@@ -28,29 +28,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.7.0";
+const VERSION = "0.7.5";
 
 /** `<platform>-<arch>` (Node names) → release asset and its SHA-256. Linux uses the static musl builds. */
 const ASSETS = {
   "darwin-arm64": [
     "aarch64-apple-darwin.tar.gz",
-    "14e39807f1562e72911f4e166e0493ecb8207f3f4188284d4ea671c529d4717a",
+    "391946f10896f07e8b1051aa70c659d480b9095a05e3eed26aac5afe97bd3d3f",
   ],
   "darwin-x64": [
     "x86_64-apple-darwin.tar.gz",
-    "cba9954348dfad76cc9ca99e8fccaae9b9ef9a7e9ed4946803dad12243d84061",
+    "ef78b43008a7994998e8815f74f8217f63935b306e2cb0d29f35e723e1334227",
   ],
   "linux-arm64": [
     "aarch64-unknown-linux-musl.tar.gz",
-    "9911b05d84e99c2059ebd93d2917d2916453739ea1eef5ee23e6a1b92ff3449d",
+    "2572fe6365b66cb8ad608c9160b798fe43ff056e316fc07428574a238777d043",
   ],
   "linux-x64": [
     "x86_64-unknown-linux-musl.tar.gz",
-    "c54b24ed07bec41238be1c8ca3d83e4aea5f45730db3d077a779b500b8e8aa10",
+    "5b9b422a4ab39fdedadd30beb8be5a5409d668cc9c4ce7a2aaa267b16dc9d657",
   ],
   "win32-x64": [
     "x86_64-pc-windows-msvc.zip",
-    "a4523ba10f3232e91f3e42805373964d34e828cd88c69d991af71abb55f5cace",
+    "1879236671f8d93d832991078e524510c5d247def565cbe30a6d3c08646b8482",
   ],
 };
 

@@ -6,7 +6,7 @@ It runs as a separate program: PP Agent starts it when the agent uses the comput
 to it over standard input and output (MCP). It is not linked into PP Agent and was not modified.
 
 The source code of the bundled version is at
-https://github.com/trycua/cua/tree/cua-driver-rs-v0.38.0
+https://github.com/trycua/cua/tree/cua-driver-rs-v0.68.0
 and the binaries are the unmodified release files from
-https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.38.0
+https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.68.0
 (on macOS, reduced to the computer's architecture with lipo).
