@@ -1,5 +1,11 @@
 # @workspace/desktop
 
+## 0.38.2
+
+### Patch Changes
+
+- 90cead3: Computer use runs on a newer cua-driver, and pages are converted with a newer webclaw.
+
 ## 0.38.1
 
 ### Patch Changes
