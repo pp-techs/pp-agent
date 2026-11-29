@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.38.2] — 2026-11-29
+
+Computer use runs on a newer cua-driver, and pages are converted with a newer webclaw.
+
 ## [0.38.1] — 2026-11-29
 
 Upgrade chat UI with shadcn AI Elements patterns: add `Marker` and `HoverCard` primitives, apply `shimmer` to the waiting/thinking indicator, render structured `web_search` / `web_fetch` steps and clickable search results, lift trailing `Nguồn:`/`Sources:` URL lists and web sources into a collapsible `Sources` trace with inline `[n]` citation hover cards, make error details expandable, list changed files at the end of a run with click-to-open support, and pin markdown table headers while scrolling.
