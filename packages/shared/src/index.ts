@@ -1525,13 +1525,15 @@ export interface AgentCommandMap {
   abort: { params: NoParams; result: void };
   /**
    * Changes a message of the open conversation's `queue` that the agent has not read yet: `from`
-   * is the list it is in and `index` its place there. `to` sends it another way (`steer`,
+   * is the list it is in, `index` its place there and `text` what the list shows for it (a message
+   * read since the list was shown is refused, not another one changed). `to` sends it another way (`steer`,
    * `followUp`, or `interrupt` to stop the answer and send it at once) or drops it (`remove`).
    */
   change_queued: {
     params: {
       from: "steer" | "followUp";
       index: number;
+      text: string;
       to: "steer" | "followUp" | "interrupt" | "remove";
     };
     result: void;

@@ -109,7 +109,8 @@ export const useChatStore = create<ChatState>()((set) => ({
             questions: Object.fromEntries(
               snapshot.questions.map((request) => [request.requestId, request]),
             ),
-            queue: snapshot.queue,
+            // A daemon from before the queue existed (an installed app of the same version) omits it.
+            queue: snapshot.queue ?? { steering: [], followUp: [] },
             model: snapshot.model,
             agent: snapshot.agent,
             thinking: snapshot.thinking,

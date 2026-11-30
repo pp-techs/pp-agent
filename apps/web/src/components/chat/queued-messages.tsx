@@ -66,25 +66,25 @@ export function QueuedMessages({ bridge }: { bridge: DesktopBridge }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 {from === "followUp" && (
-                  <DropdownMenuItem onClick={() => run({ from, index, to: "steer" })}>
+                  <DropdownMenuItem onClick={() => run({ from, index, text, to: "steer" })}>
                     <CornerDownRightIcon />
                     {t("composer.delivery.steer")}
                   </DropdownMenuItem>
                 )}
                 {from === "steer" && (
-                  <DropdownMenuItem onClick={() => run({ from, index, to: "followUp" })}>
+                  <DropdownMenuItem onClick={() => run({ from, index, text, to: "followUp" })}>
                     <ListEndIcon />
                     {t("composer.delivery.followUp")}
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => run({ from, index, to: "interrupt" })}>
+                <DropdownMenuItem onClick={() => run({ from, index, text, to: "interrupt" })}>
                   <ZapIcon />
                   {t("composer.delivery.interrupt")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
-                  onClick={() => run({ from, index, to: "remove" })}
+                  onClick={() => run({ from, index, text, to: "remove" })}
                 >
                   <Trash2Icon />
                   {t("queue.remove")}

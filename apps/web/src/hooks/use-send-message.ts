@@ -40,20 +40,19 @@ export function useSendMessage(bridge: DesktopBridge) {
       setPending(pendingMessage(text, attachments));
     setDraft("");
     clear();
-    prompt.mutate(
-      {
+    // `mutateAsync`: a callback passed to `mutate` runs only for the latest call, and several
+    // messages can be in flight while the agent answers.
+    prompt
+      .mutateAsync({
         text,
         attachments: attachments.map(({ id: _id, preview: _preview, ...attachment }) => attachment),
         delivery,
-      },
-      {
-        onError: (error) => {
-          setPending(null);
-          setDraft(text);
-          restore(attachments);
-          toast.error(error.message);
-        },
-      },
-    );
+      })
+      .catch((error: Error) => {
+        setPending(null);
+        setDraft(text);
+        restore(attachments);
+        toast.error(error.message);
+      });
   };
 }

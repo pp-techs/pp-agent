@@ -535,6 +535,8 @@ interface ConversationState {
    * without the rest. `waitingQueued` tells which of these Pi still holds.
    */
   queued: QueuedEntry[];
+  /** The run that is settling was interrupted by a message, so its goal or research run goes on. */
+  interrupted: boolean;
   /** Tool calls so far in the current run; a goal turn without any is not continued. */
   toolCalls: number;
   /** The run that just settled was the checklist reminder, so another one is not sent after it. */
@@ -994,7 +996,7 @@ export class AgentHost {
       case "abort":
         return this.abort();
       case "change_queued":
-        return this.changeQueued(command.from, command.index, command.to);
+        return this.changeQueued(command.from, command.index, command.text, command.to);
       case "set_goal":
         return this.setGoal(command);
       case "set_research":
@@ -1432,17 +1434,17 @@ export class AgentHost {
     if (this.open?.goal) this.open.goal.stalled = false;
     // The same for a research run waiting on the person.
     if (this.open?.research) this.open.research.stalled = false;
+    // The session belongs to the conversation the message was written in, which the window may
+    // have left while the attachments were copied.
+    if (!promptedOn) throw new Error(t("app.starting"));
     if (delivery === "interrupt" && (this.running || session.isStreaming)) {
       // Stop the answer where it is, as Stop does but without pausing a goal: the message carries
       // on from there. Pending approvals and questions block the run; settle them first.
-      const open = this.requireOpen();
-      this.denyAllApprovals(open);
-      this.skipAllQuestions(open);
-      await session.abort();
+      await this.interrupt(promptedOn);
     }
     const queuedAs = delivery === "interrupt" ? "followUp" : delivery;
     // Still running: the message goes into Pi's queue (nothing awaits between here and `startRun`).
-    if (session.isStreaming) this.requireOpen().queued.push({ delivery: queuedAs, message });
+    if (session.isStreaming) promptedOn.queued.push({ delivery: queuedAs, message });
     this.startRun(session, message, onRunError, queuedAs);
   }
 
@@ -1552,37 +1554,46 @@ export class AgentHost {
   private async changeQueued(
     from: "steer" | "followUp",
     index: number,
+    text: string,
     to: "steer" | "followUp" | "interrupt" | "remove",
   ): Promise<void> {
     const conversation = this.requireOpen();
     const { session } = conversation;
     const waiting = this.waitingQueued(conversation);
     const picked = waiting?.[from][index];
-    if (!waiting || !picked) throw new Error(t("conversations.queuedGone"));
+    // The list may have moved on since the person saw it: never change another message.
+    if (!waiting || !picked || queuedText(picked.message.text) !== text)
+      throw new Error(t("conversations.queuedGone"));
     waiting[from].splice(index, 1);
     const rest = [...waiting.steer, ...waiting.followUp];
     // Pi cannot take one message out of a queue: empty both and queue the others again.
     session.clearQueue();
     conversation.queued = [];
-    for (const entry of rest) {
-      if (!session.isStreaming) break;
+    // Messages left when the answer finishes while they are queued again go out as a new one.
+    const left: PromptMessage[] = [];
+    for (const [at, entry] of rest.entries()) {
+      if (!session.isStreaming) {
+        left.push(...rest.slice(at).map((waitingEntry) => waitingEntry.message));
+        break;
+      }
       conversation.queued.push(entry);
       await session.prompt(entry.message.text, {
         images: entry.message.images,
         streamingBehavior: entry.delivery,
       });
     }
+    if (to !== "remove") left.push(picked.message);
+    if (left.length > 0 && !session.isStreaming) {
+      this.startRun(session, {
+        text: left.map((message) => message.text).join("\n\n"),
+        images: left.flatMap((message) => message.images),
+      });
+      return;
+    }
     if (to === "remove") return;
     if (to === "interrupt") {
       // As an interrupting message does: the rest stays queued and is read with this one.
-      this.denyAllApprovals(conversation);
-      this.skipAllQuestions(conversation);
-      await session.abort();
-      this.startRun(session, picked.message);
-      return;
-    }
-    if (!session.isStreaming) {
-      // The answer finished meanwhile: nothing to wait for.
+      await this.interrupt(conversation);
       this.startRun(session, picked.message);
       return;
     }
@@ -1591,6 +1602,20 @@ export class AgentHost {
       images: picked.message.images,
       streamingBehavior: to,
     });
+  }
+
+  /**
+   * Stops the answer of `conversation` for a message that goes on from there. Unlike Stop it keeps
+   * a goal or research run active. Pending approvals and questions block the run, so they are
+   * settled first.
+   */
+  private async interrupt(conversation: Conversation): Promise<void> {
+    conversation.interrupted = true;
+    this.denyAllApprovals(conversation);
+    this.skipAllQuestions(conversation);
+    await conversation.session.abort();
+    // Nothing was running, so no settling run will take the mark off.
+    if (!conversation.running) conversation.interrupted = false;
   }
 
   /** Stops the answer of the open conversation. */
@@ -1728,7 +1753,8 @@ export class AgentHost {
     this.persistGoal(conversation);
     this.applyActiveTools(conversation.session, this.liveScope(conversation));
     const goal = conversation.goal;
-    if (goal?.status !== "active") return;
+    // The message that interrupted the run carries the goal on.
+    if (goal?.status !== "active" || conversation.interrupted) return;
     const last = conversation.session.messages.findLast(
       (message): message is AssistantMessage => message.role === "assistant",
     );
@@ -1956,7 +1982,7 @@ export class AgentHost {
     this.persistResearch(conversation);
     this.applyActiveTools(conversation.session, this.liveScope(conversation));
     const run = conversation.research;
-    if (run?.status !== "active") return;
+    if (run?.status !== "active" || conversation.interrupted) return;
     run.turns += 1;
     const last = conversation.session.messages.findLast(
       (message): message is AssistantMessage => message.role === "assistant",
@@ -2847,6 +2873,7 @@ export class AgentHost {
       research: restoredResearch,
       researchSaved: JSON.stringify(researchEntry(restoredResearch)),
       queued: [],
+      interrupted: false,
       toolCalls: 0,
       todoReminded: false,
       skillsBefore: Promise.resolve(""),
@@ -2990,6 +3017,7 @@ export class AgentHost {
         this.afterGoalTurn(conversation);
         this.afterResearchTurn(conversation);
         this.afterTodoTurn(conversation);
+        conversation.interrupted = false;
         emit({ type: "sessions_changed" });
         this.emitActivity();
         break;

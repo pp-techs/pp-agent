@@ -388,16 +388,32 @@ test("a queued message can be dropped, or sent another way", async () => {
   await until(async () => (await queued()).followUp.length === 2);
 
   // A follow-up becomes a steering message: it goes behind the ones already steering.
-  await host.handle({ type: "change_queued", from: "followUp", index: 0, to: "steer" });
+  await host.handle({
+    type: "change_queued",
+    from: "followUp",
+    index: 0,
+    text: "hold-c",
+    to: "steer",
+  });
   expect(await queued()).toEqual({ steering: ["hold-b", "hold-c"], followUp: ["hold-d"] });
 
-  await host.handle({ type: "change_queued", from: "steer", index: 0, to: "remove" });
+  await host.handle({
+    type: "change_queued",
+    from: "steer",
+    index: 0,
+    text: "hold-b",
+    to: "remove",
+  });
   expect(await queued()).toEqual({ steering: ["hold-c"], followUp: ["hold-d"] });
 
-  // A message already read cannot be changed.
+  // A message already read cannot be changed, nor can another one in its place.
   await expect(
-    host.handle({ type: "change_queued", from: "steer", index: 3, to: "remove" }),
+    host.handle({ type: "change_queued", from: "steer", index: 3, text: "hold-c", to: "remove" }),
   ).rejects.toThrow("already read");
+  await expect(
+    host.handle({ type: "change_queued", from: "steer", index: 0, text: "hold-b", to: "remove" }),
+  ).rejects.toThrow("already read");
+  expect(await queued()).toEqual({ steering: ["hold-c"], followUp: ["hold-d"] });
 });
 
 test("a queued message can interrupt the answer, and the others are still read after it", async () => {
@@ -408,7 +424,13 @@ test("a queued message can interrupt the answer, and the others are still read a
   await until(async () => (await queued()).followUp.length === 2);
 
   for (const name of ["hold-b", "hold-c"]) model.release(name);
-  await host.handle({ type: "change_queued", from: "followUp", index: 1, to: "interrupt" });
+  await host.handle({
+    type: "change_queued",
+    from: "followUp",
+    index: 1,
+    text: "hold-c",
+    to: "interrupt",
+  });
   await until(async () => {
     const state = await snapshot();
     return state.status === "idle" && texts(state).includes("reply hold-b");
