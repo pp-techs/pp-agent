@@ -71,6 +71,7 @@
     "sending": "Đang gửi",
     "skill": "Kỹ năng: {{name}}",
     "attachedImage": "Hình ảnh đính kèm",
+    "viewImage": "Xem ảnh #{{number}}",
     "compacted": "Các tin nhắn trước đó đã được tóm tắt",
     "sources_other": "Đã dùng {{count}} nguồn",
     "changedFiles_other": "Đã thay đổi {{count}} tệp",

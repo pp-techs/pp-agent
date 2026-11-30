@@ -97,7 +97,9 @@ function gatewayProvider(
         reasoning: model.reasoning ?? known?.reasoning ?? false,
         input:
           (model.images ?? known?.input.includes("image") ?? true) ? ["text", "image"] : ["text"],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        // The catalog's price for the same model, so a conversation's cost is an estimate rather
+        // than unknown; a model the catalog does not know stays unpriced.
+        cost: known?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: model.contextWindow ?? known?.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
         maxTokens: model.maxTokens ?? known?.maxTokens ?? DEFAULT_MAX_TOKENS,
         // Pi sends the system prompt as a `developer` message for reasoning models on OpenAI-style

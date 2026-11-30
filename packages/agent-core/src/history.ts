@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { SessionSearchHit, SessionUsage } from "@workspace/shared";
 import { splitAttachedFiles } from "./attachments.ts";
 import { parseSkillBlocks } from "./skill-chain.ts";
@@ -388,9 +389,14 @@ export function userContent(message: AgentMessage): {
 
 /**
  * Sums the token usage of every assistant reply. A reply that used tokens but has no cost came from
- * a model without a known price: it is left out of `cost`, and `costPartial` says so.
+ * a model without a known price: it is left out of `cost`, and `costPartial` says so. `priceReply`
+ * prices such a reply from the model's price today, for replies saved before the model had one;
+ * it returns undefined for a model it has no price for.
  */
-export function summarizeUsage(messages: readonly AgentMessage[]): SessionUsage {
+export function summarizeUsage(
+  messages: readonly AgentMessage[],
+  priceReply?: (message: AssistantMessage) => number | undefined,
+): SessionUsage {
   const usage: SessionUsage = {
     input: 0,
     output: 0,
@@ -410,7 +416,8 @@ export function summarizeUsage(messages: readonly AgentMessage[]): SessionUsage 
     usage.output += output;
     usage.cacheRead += cacheRead;
     usage.cacheWrite += cacheWrite;
-    const total = reply.cost?.total ?? 0;
+    let total = reply.cost?.total ?? 0;
+    if (total <= 0) total = priceReply?.(message) ?? 0;
     if (total > 0) {
       usage.cost = (usage.cost ?? 0) + total;
       priced += 1;

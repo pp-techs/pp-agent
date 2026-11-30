@@ -36,7 +36,7 @@ import { useCloseTabShortcut, usePanelShortcut } from "@/hooks/use-panel-shortcu
 import { bridge, isWebApp } from "@/lib/bridge";
 import type { Page } from "@/lib/pages";
 import { useChatStore } from "@/stores/chat-store";
-import { toAttachments, useComposerStore } from "@/stores/composer-store";
+import { addFiles } from "@/stores/composer-store";
 import { connectUpdates } from "@/stores/update-store";
 
 // Opened from the sidebar only; kept out of the bundle the app starts with.
@@ -206,9 +206,7 @@ function ChatScreen({ bridge }: { bridge: DesktopBridge }) {
     event.preventDefault();
     if (!ready || page !== "chat") return;
     try {
-      useComposerStore
-        .getState()
-        .add(await toAttachments(bridge, Array.from(event.dataTransfer.files)));
+      await addFiles(bridge, Array.from(event.dataTransfer.files));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }

@@ -14,13 +14,20 @@ import { InputGroupButton } from "@workspace/ui/components/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { useQuery } from "@tanstack/react-query";
-import { BrainIcon, ChevronDownIcon, ImageIcon, SettingsIcon, SparklesIcon } from "lucide-react";
+import {
+  BrainIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ImageIcon,
+  SettingsIcon,
+  SparklesIcon,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { SettingsModal } from "@/components/modals/settings-modal";
 import { ThinkingLevels } from "@/components/chat/thinking-levels";
-import { groupByProvider, modelKey, modelLabeler } from "@/lib/models";
+import { groupByProvider, modelKey, modelLabel, modelLabeler } from "@/lib/models";
 import { modelsQuery, useSetModel } from "@/lib/queries";
 import { useChatStore } from "@/stores/chat-store";
 
@@ -69,7 +76,7 @@ export function ModelPicker({ bridge }: { bridge: DesktopBridge }) {
           />
         }
       >
-        <span className="truncate">{label(current)}</span>
+        <span className="truncate">{modelLabel(current)}</span>
         {/* The thinking level, muted beside the model; "off" says nothing. */}
         {thinking.available.length > 0 && thinking.level !== "off" && (
           <span className="shrink-0 text-muted-foreground/70">
@@ -84,9 +91,9 @@ export function ModelPicker({ bridge }: { bridge: DesktopBridge }) {
       </PopoverTrigger>
       {/* End-aligned: the trigger is right-aligned and its width follows the model and thinking
           level, so its right edge is the one that stays put while the level changes. */}
-      <PopoverContent align="end" side="top" className="w-80 gap-0 p-0">
+      <PopoverContent align="end" side="top" className="w-72 gap-0 p-0 text-xs">
         <Command>
-          <CommandInput placeholder={t("modelPicker.search")} />
+          <CommandInput className="text-xs" placeholder={t("modelPicker.search")} />
           <CommandList>
             {models.isPending ? (
               <div className="flex justify-center py-6">
@@ -103,6 +110,7 @@ export function ModelPicker({ bridge }: { bridge: DesktopBridge }) {
                   const key = modelKey(model);
                   return (
                     <CommandItem
+                      className="text-xs [&>svg:last-child]:hidden"
                       key={key}
                       value={key}
                       keywords={[label(model), model.name, model.modelId, model.providerName]}
@@ -132,6 +140,7 @@ export function ModelPicker({ bridge }: { bridge: DesktopBridge }) {
                         {label(model)}
                       </span>
                       <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+                        {key === currentKey && <CheckIcon className="size-3.5 text-foreground" />}
                         {model.needsKey && (
                           <Badge variant="outline" className="font-normal">
                             {t("modelPicker.needsKey")}
@@ -153,7 +162,12 @@ export function ModelPicker({ bridge }: { bridge: DesktopBridge }) {
         </Command>
         <ThinkingLevels bridge={bridge} />
         <div className="border-t p-1">
-          <Button variant="ghost" size="sm" className="w-full justify-start" onClick={openSettings}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-xs"
+            onClick={openSettings}
+          >
             <SettingsIcon data-icon="inline-start" />
             {t("modelPicker.manage")}
           </Button>

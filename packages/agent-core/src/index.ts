@@ -16,6 +16,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { rm } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { calculateCost } from "@earendil-works/pi-ai";
 import type { Api, AssistantMessage, Credential, Model } from "@earendil-works/pi-ai";
 import {
   type AgentSession,
@@ -2336,8 +2337,16 @@ export class AgentHost {
   /** Tokens and estimated cost over every reply of the open conversation, as billed. */
   private usage(): SessionUsage {
     const entries = this.session?.sessionManager.getEntries() ?? [];
+    const runtime = this.services?.runtime;
     return summarizeUsage(
       entries.flatMap((entry) => (entry.type === "message" ? [entry.message] : [])),
+      (reply) => {
+        const model = runtime
+          ?.getModels()
+          .find((known) => known.provider === reply.provider && known.id === reply.model);
+        // Pi's own pricing (tiers, one-hour cache writes); it fills the cost of a copy of the usage.
+        return model ? calculateCost(model, structuredClone(reply.usage)).total : undefined;
+      },
     );
   }
 

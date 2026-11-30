@@ -77,6 +77,7 @@
     "sending": "Sending",
     "skill": "Skill: {{name}}",
     "attachedImage": "Attached image",
+    "viewImage": "View image #{{number}}",
     "compacted": "Earlier messages summarized",
     "sources_one": "Used {{count}} source",
     "sources_other": "Used {{count}} sources",

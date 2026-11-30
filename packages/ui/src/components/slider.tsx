@@ -23,20 +23,20 @@ function Slider({
           highest step. The track inside is just the thumb's travel. */}
       <SliderPrimitive.Control
         data-slot="slider-control"
-        className="flex h-8 w-full touch-none items-center overflow-hidden rounded-full bg-muted px-1 select-none data-disabled:pointer-events-none"
+        className="flex h-6 w-full touch-none items-center overflow-hidden rounded-full bg-muted px-1 select-none data-disabled:pointer-events-none"
       >
         <SliderPrimitive.Track data-slot="slider-track" className="relative h-full w-full">
           {/* The filled part: from the pill's start, under the thumb, ending in a round cap around
               it (the `before` and `after`); it and the thumb glide between steps. */}
           <SliderPrimitive.Indicator
             data-slot="slider-indicator"
-            className="bg-primary/30 transition-[width] duration-200 ease-out before:absolute before:inset-y-0 before:right-full before:w-1 before:bg-primary/30 after:absolute after:inset-y-0 after:left-full after:w-4 after:rounded-r-[1rem] after:bg-primary/30 motion-reduce:transition-none"
+            className="bg-primary/30 transition-[width] duration-200 ease-out before:absolute before:inset-y-0 before:right-full before:w-1 before:bg-primary/30 after:absolute after:inset-y-0 after:left-full after:w-3 after:rounded-r-[1rem] after:bg-primary/30 motion-reduce:transition-none"
           />
           {children}
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             aria-label={ariaLabel}
-            className="size-6 rounded-full bg-primary shadow-md transition-[inset-inline-start] duration-200 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
+            className="size-4 rounded-full bg-primary shadow-md transition-[inset-inline-start] duration-200 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
           />
         </SliderPrimitive.Track>
       </SliderPrimitive.Control>

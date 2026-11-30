@@ -92,6 +92,12 @@ describe("summarizeUsage", () => {
     expect(summarizeUsage([reply(10, 5, 0)])).toMatchObject({ cost: null, costPartial: false });
   });
 
+  test("prices a reply saved without a cost with the given price", () => {
+    const saved = reply(10, 5, 0);
+    expect(summarizeUsage([saved], () => 0.5)).toMatchObject({ cost: 0.5, costPartial: false });
+    expect(summarizeUsage([saved], () => undefined)).toMatchObject({ cost: null });
+  });
+
   test("mixed replies give a partial cost", () => {
     expect(summarizeUsage([reply(10, 5, 0.25), reply(10, 5, 0)])).toMatchObject({
       cost: 0.25,

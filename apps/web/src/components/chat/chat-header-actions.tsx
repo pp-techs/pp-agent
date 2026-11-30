@@ -17,24 +17,15 @@ import {
   FolderIcon,
   GlobeIcon,
   MessageSquareDashedIcon,
-  RabbitIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { isWebApp } from "@/lib/bridge";
 import { confirmLeaveTemporary } from "@/lib/confirm-leave-temporary";
 import { useExportSession } from "@/hooks/use-export-session";
-import {
-  useCompact,
-  useNewChat,
-  useNewTemporaryChat,
-  useSetConversationYolo,
-  usageQuery,
-} from "@/lib/queries";
+import { useCompact, useNewChat, useNewTemporaryChat, usageQuery } from "@/lib/queries";
 import { useChatStore } from "@/stores/chat-store";
-import { cn } from "@workspace/ui/lib/utils";
 
 const RING_SIZE = 18;
 const RING_STROKE = 2.5;
@@ -262,56 +253,6 @@ function ExportButton({ bridge }: { bridge: DesktopBridge }) {
 }
 
 /**
- * Runs every tool without asking for the rest of this conversation. Locked on while Settings ›
- * Tools already forces it everywhere; otherwise this conversation's own switch.
- */
-function YoloButton({ bridge }: { bridge: DesktopBridge }) {
-  const yolo = useChatStore((state) => state.yolo);
-  const setConversationYolo = useSetConversationYolo(bridge);
-  const { t } = useTranslation("chat");
-  const locked = yolo.source === "settings";
-  const label = yolo.active ? t("header.yolo.on") : t("header.yolo.off");
-  // Yolo mode is turned on only at the computer; a phone may still turn it off.
-  if (bridge.kind === "web" && !yolo.active) return null;
-
-  async function onClick() {
-    if (locked) return;
-    if (!yolo.active) {
-      const confirmed = await ConfirmModal.show({
-        title: t("header.yolo.confirm.title"),
-        description: t("header.yolo.confirm.description"),
-        confirmLabel: t("header.yolo.on"),
-      });
-      if (!confirmed) return;
-    }
-    setConversationYolo.mutate(!yolo.active, {
-      onError: (error: Error) => toast.error(error.message),
-    });
-  }
-
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            aria-pressed={yolo.active}
-            disabled={locked || setConversationYolo.isPending}
-            onClick={() => void onClick()}
-            className={cn(yolo.active && "text-destructive hover:text-destructive")}
-          />
-        }
-      >
-        <RabbitIcon />
-      </TooltipTrigger>
-      <TooltipContent>{locked ? t("header.yolo.lockedBySettings") : label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
  * Switch between a temporary chat and a saved one. A chat cannot change kind in place, so turning
  * it on opens a new temporary chat (the current one stays in history) and turning it off leaves
  * the temporary chat, which deletes it, for a new saved one.
@@ -381,7 +322,6 @@ export function ChatHeaderActions({
         </Button>
       )}
       <TemporaryToggle bridge={bridge} />
-      <YoloButton bridge={bridge} />
       <ContextButton bridge={bridge} />
       <ExportButton bridge={bridge} />
     </div>

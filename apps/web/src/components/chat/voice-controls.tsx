@@ -1,6 +1,7 @@
 import * as React from "react";
 import { VOICE_LIMITS } from "@workspace/shared";
 import { InputGroupButton } from "@workspace/ui/components/input-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { CheckIcon, MicIcon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -51,17 +52,21 @@ export function VoiceControls({
 
   if (state === "idle") {
     return (
-      <InputGroupButton
-        variant="ghost"
-        size="icon-sm"
-        className="size-9 rounded-full"
-        aria-label={t("composer.voice.start")}
-        title={t("composer.voice.start")}
-        disabled={disabled}
-        onClick={onStart}
-      >
-        <MicIcon />
-      </InputGroupButton>
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" />}>
+          <InputGroupButton
+            variant="ghost"
+            size="icon-sm"
+            className="size-9 rounded-full"
+            aria-label={t("composer.voice.start")}
+            disabled={disabled}
+            onClick={onStart}
+          >
+            <MicIcon />
+          </InputGroupButton>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("composer.voice.start")}</TooltipContent>
+      </Tooltip>
     );
   }
 
