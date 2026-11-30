@@ -1,5 +1,17 @@
 # @workspace/agent-core
 
+## 0.3.0
+
+### Minor Changes
+
+- f0f42ac: You can write to the agent while it is answering. Enter steers: the agent reads the message after the tool calls running now and changes course. Alt+Enter holds it until the agent has finished, and Ctrl/Cmd+Enter stops the answer and sends it at once. The send button has a menu to pick how. Messages the agent has not read yet are listed above the message box, and stopping the answer puts them back in the box. Each waiting message has a menu to send it another way, interrupt with it, or remove it.
+
+### Patch Changes
+
+- 931b3cf: The context popover shows an estimated cost for gateway models: they take the catalog's price for the same model, and replies saved without a cost are priced from it too, so existing conversations no longer show "unknown".
+- Updated dependencies [f0f42ac]
+  - @workspace/shared@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

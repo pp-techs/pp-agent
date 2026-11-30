@@ -1,5 +1,14 @@
 # @workspace/daemon
 
+## 0.11.9
+
+### Patch Changes
+
+- Updated dependencies [931b3cf]
+- Updated dependencies [f0f42ac]
+  - @workspace/agent-core@0.3.0
+  - @workspace/shared@0.3.0
+
 ## 0.11.8
 
 ### Patch Changes
