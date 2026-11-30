@@ -1,5 +1,16 @@
 # @workspace/web
 
+## 0.39.0
+
+### Minor Changes
+
+- f0f42ac: You can write to the agent while it is answering. Enter steers: the agent reads the message after the tool calls running now and changes course. Alt+Enter holds it until the agent has finished, and Ctrl/Cmd+Enter stops the answer and sends it at once. The send button has a menu to pick how. Messages the agent has not read yet are listed above the message box, and stopping the answer puts them back in the box. Each waiting message has a menu to send it another way, interrupt with it, or remove it.
+
+### Patch Changes
+
+- 931b3cf: Narrower, centered chat outline marks; the YOLO switch sits beside the attach button with a shield icon, and the model menu is more compact; the composer shows only the model name, with the provider detail left to the picker.
+- 931b3cf: Attached images show as numbered pictures above the message, and a mark such as `[Image #1]` goes into the text where your caret was when you pasted, dropped or attached them, so the agent knows which picture you mean. Removing an attachment removes its mark.
+
 ## 0.38.2
 
 No changes in this release.

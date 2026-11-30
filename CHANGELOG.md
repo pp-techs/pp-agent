@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.39.0] — 2026-11-30
+
+Narrower, centered chat outline marks; the YOLO switch sits beside the attach button with a shield icon, and the model menu is more compact; the composer shows only the model name, with the provider detail left to the picker.
+
+Attached images show as numbered pictures above the message, and a mark such as `[Image #1]` goes into the text where your caret was when you pasted, dropped or attached them, so the agent knows which picture you mean. Removing an attachment removes its mark.
+
+The context popover shows an estimated cost for gateway models: they take the catalog's price for the same model, and replies saved without a cost are priced from it too, so existing conversations no longer show "unknown".
+
+You can write to the agent while it is answering. Enter steers: the agent reads the message after the tool calls running now and changes course. Alt+Enter holds it until the agent has finished, and Ctrl/Cmd+Enter stops the answer and sends it at once. The send button has a menu to pick how. Messages the agent has not read yet are listed above the message box, and stopping the answer puts them back in the box. Each waiting message has a menu to send it another way, interrupt with it, or remove it.
+
 ## [0.38.2] — 2026-11-29
 
 Computer use runs on a newer cua-driver, and pages are converted with a newer webclaw.
