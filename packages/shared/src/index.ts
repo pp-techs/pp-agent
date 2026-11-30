@@ -202,6 +202,16 @@ export interface ResearchReport {
   htmlPath: string | null;
 }
 
+/**
+ * Messages sent while the agent was answering that it has not read yet, in sending order. A
+ * steering message reaches the agent after the tool calls running now; a follow-up waits until the
+ * agent has finished.
+ */
+export interface QueuedMessages {
+  steering: string[];
+  followUp: string[];
+}
+
 export interface AgentSnapshot {
   status: AgentStatus;
   /**
@@ -217,6 +227,8 @@ export interface AgentSnapshot {
   approvals: ApprovalRequest[];
   /** Questions of `ask_user` that wait for an answer. */
   questions: QuestionRequest[];
+  /** Messages of the open conversation the agent has not read yet. */
+  queue: QueuedMessages;
   /** Model of the open conversation. */
   model: ModelSummary | null;
   /** Agent of the open conversation. */
@@ -301,6 +313,8 @@ export type AgentEvent =
   | { type: "sessions_changed" }
   /** The open conversation's context usage changed (a reply finished, or it was compacted). */
   | { type: "context"; context: ContextUsage | null }
+  /** Messages sent while the open conversation was answering, and not yet delivered, changed. */
+  | { type: "queue"; queue: QueuedMessages }
   /** A conversation started or stopped answering, or began or stopped waiting for the person. */
   | { type: "activity"; activity: SessionActivity }
   | { type: "settings_changed"; scopes: SettingsScope[] }
@@ -1495,8 +1509,35 @@ type NoParams = Record<never, never>;
 
 export interface AgentCommandMap {
   get_snapshot: { params: NoParams; result: AgentSnapshot };
-  prompt: { params: { text: string; attachments: Attachment[] }; result: void };
+  /**
+   * While the agent is answering, `delivery` says how the message joins the answer: `steer` (the
+   * default) after the tool calls running now, `followUp` once the agent has finished, `interrupt`
+   * stops the answer where it is and starts the next one from the message at once.
+   */
+  prompt: {
+    params: {
+      text: string;
+      attachments: Attachment[];
+      delivery?: "steer" | "followUp" | "interrupt";
+    };
+    result: void;
+  };
   abort: { params: NoParams; result: void };
+  /**
+   * Changes a message of the open conversation's `queue` that the agent has not read yet: `from`
+   * is the list it is in, `index` its place there and `text` what the list shows for it (a message
+   * read since the list was shown is refused, not another one changed). `to` sends it another way (`steer`,
+   * `followUp`, or `interrupt` to stop the answer and send it at once) or drops it (`remove`).
+   */
+  change_queued: {
+    params: {
+      from: "steer" | "followUp";
+      index: number;
+      text: string;
+      to: "steer" | "followUp" | "interrupt" | "remove";
+    };
+    result: void;
+  };
   /**
    * Without `workspaceId`: in the workspace of the open conversation. `temporary` starts a chat
    * that is kept in memory only: never saved to history, and gone when the person leaves it.

@@ -97,6 +97,7 @@ import {
   type SessionSummary,
   type SessionUsage,
   type SettingsPatch,
+  type QueuedMessages,
   type SettingsScope,
   THINKING_LEVELS,
   type ThinkingLevel,
@@ -360,6 +361,12 @@ const ATTACHMENTS_ONLY_PROMPT = "Please take a look at the attached files.";
 /** What `resend` and `startRun` need of a built message: `buildPrompt`'s `copied` is not theirs to track. */
 type PromptMessage = Pick<BuiltPrompt, "text" | "images">;
 
+/** A message queued behind a running answer: how it was sent, and what was sent. */
+interface QueuedEntry {
+  delivery: "steer" | "followUp";
+  message: PromptMessage;
+}
+
 /** Changes to apply to the open conversation once no run is active. */
 interface PendingChanges {
   /** Skills, the agent's skill list: reload the session's resources and extensions. */
@@ -522,6 +529,14 @@ interface ConversationState {
   research: ResearchState | null;
   /** What the branch records of the research run (JSON of its entry), to save changes only. */
   researchSaved: string;
+  /**
+   * The messages sent while a run was active, as sent (with their images), oldest first. Pi's
+   * queues keep only their text, and a message cannot be moved from one queue to the other
+   * without the rest. `waitingQueued` tells which of these Pi still holds.
+   */
+  queued: QueuedEntry[];
+  /** The run that is settling was interrupted by a message, so its goal or research run goes on. */
+  interrupted: boolean;
   /** Tool calls so far in the current run; a goal turn without any is not continued. */
   toolCalls: number;
   /** The run that just settled was the checklist reminder, so another one is not sent after it. */
@@ -565,6 +580,21 @@ type ChatSession = ChatRuntime & {
 
 /** How often idle chat sessions are looked for. */
 const CHAT_SWEEP_MS = 60_000;
+
+/** What a queued message shows as: the person's text, without the skill and file blocks added for the model. */
+function queuedText(raw: string): string {
+  const skills = parseSkillBlocks(raw);
+  const text = splitAttachedFiles(skills ? (skills.userMessage ?? "") : raw).text.trim();
+  return text || (skills?.names.map((name) => `/${name}`).join(" ") ?? raw);
+}
+
+/** Messages sent while `session` answers that it has not read yet. */
+function queuedMessages(session: AgentSession): QueuedMessages {
+  return {
+    steering: session.getSteeringMessages().map(queuedText),
+    followUp: session.getFollowUpMessages().map(queuedText),
+  };
+}
 
 /**
  * Idle time after a window conversation's last turn before its memory pass runs (five minutes;
@@ -957,9 +987,16 @@ export class AgentHost {
     const services = await this.ready.promise;
     switch (command.type) {
       case "prompt":
-        return this.prompt(command.text, command.attachments);
+        return this.prompt(
+          command.text,
+          command.attachments,
+          undefined,
+          command.delivery ?? "steer",
+        );
       case "abort":
         return this.abort();
+      case "change_queued":
+        return this.changeQueued(command.from, command.index, command.text, command.to);
       case "set_goal":
         return this.setGoal(command);
       case "set_research":
@@ -1324,6 +1361,7 @@ export class AgentHost {
       messages: withMessages ? (open?.transcript.list() ?? []) : [],
       approvals: [...(open?.approvals.values() ?? [])].map((entry) => entry.request),
       questions: [...(open?.questions.values() ?? [])].map((entry) => entry.request),
+      queue: open ? queuedMessages(open.session) : { steering: [], followUp: [] },
       model: this.currentModel(),
       agent: this.services ? summarizeAgent(this.currentAgent()) : null,
       thinking: this.thinking(),
@@ -1378,6 +1416,7 @@ export class AgentHost {
     text: string,
     attachments: Attachment[],
     onRunError?: (error: unknown) => void,
+    delivery: "steer" | "followUp" | "interrupt" = "followUp",
   ): Promise<void> {
     const session = this.requireSession();
     const trimmed = text.trim();
@@ -1395,7 +1434,18 @@ export class AgentHost {
     if (this.open?.goal) this.open.goal.stalled = false;
     // The same for a research run waiting on the person.
     if (this.open?.research) this.open.research.stalled = false;
-    this.startRun(session, message, onRunError);
+    // The session belongs to the conversation the message was written in, which the window may
+    // have left while the attachments were copied.
+    if (!promptedOn) throw new Error(t("app.starting"));
+    if (delivery === "interrupt" && (this.running || session.isStreaming)) {
+      // Stop the answer where it is, as Stop does but without pausing a goal: the message carries
+      // on from there. Pending approvals and questions block the run; settle them first.
+      await this.interrupt(promptedOn);
+    }
+    const queuedAs = delivery === "interrupt" ? "followUp" : delivery;
+    // Still running: the message goes into Pi's queue (nothing awaits between here and `startRun`).
+    if (session.isStreaming) promptedOn.queued.push({ delivery: queuedAs, message });
+    this.startRun(session, message, onRunError, queuedAs);
   }
 
   /**
@@ -1427,11 +1477,13 @@ export class AgentHost {
     message: PromptMessage,
     onError: (error: unknown) => void = (error) =>
       emit({ type: "error", message: errorMessage(error) }),
+    delivery: "steer" | "followUp" = "followUp",
   ): void {
-    // prompt() resolves when the whole run finishes.
+    // prompt() resolves when the whole run finishes. While the agent answers, the message is
+    // queued: a steering message is read after the tool calls running now, a follow-up at the end.
     const run = session.prompt(message.text, {
       images: message.images,
-      ...(session.isStreaming ? { streamingBehavior: "followUp" as const } : {}),
+      ...(session.isStreaming ? { streamingBehavior: delivery } : {}),
     });
     run.catch(onError);
   }
@@ -1474,6 +1526,98 @@ export class AgentHost {
     emit({ type: "context", context: this.contextUsage() });
   }
 
+  /**
+   * The messages Pi still holds in its queues, per list, oldest first. Pi delivers from the front,
+   * so they are the newest of what was queued. Null while a message is still on its way into the
+   * queues.
+   */
+  private waitingQueued(
+    conversation: Conversation,
+  ): { steer: QueuedEntry[]; followUp: QueuedEntry[] } | null {
+    const { session, queued } = conversation;
+    const waiting = {
+      steer: session.getSteeringMessages().length,
+      followUp: session.getFollowUpMessages().length,
+    };
+    const lists = {
+      steer: queued.filter((entry) => entry.delivery === "steer"),
+      followUp: queued.filter((entry) => entry.delivery === "followUp"),
+    };
+    if (lists.steer.length < waiting.steer || lists.followUp.length < waiting.followUp) return null;
+    return {
+      steer: lists.steer.slice(lists.steer.length - waiting.steer),
+      followUp: lists.followUp.slice(lists.followUp.length - waiting.followUp),
+    };
+  }
+
+  /** Sends a message the agent has not read yet another way, or drops it. */
+  private async changeQueued(
+    from: "steer" | "followUp",
+    index: number,
+    text: string,
+    to: "steer" | "followUp" | "interrupt" | "remove",
+  ): Promise<void> {
+    const conversation = this.requireOpen();
+    const { session } = conversation;
+    const waiting = this.waitingQueued(conversation);
+    const picked = waiting?.[from][index];
+    // The list may have moved on since the person saw it: never change another message.
+    if (!waiting || !picked || queuedText(picked.message.text) !== text)
+      throw new Error(t("conversations.queuedGone"));
+    waiting[from].splice(index, 1);
+    const rest = [...waiting.steer, ...waiting.followUp];
+    // Pi cannot take one message out of a queue: empty both and queue the others again.
+    session.clearQueue();
+    conversation.queued = [];
+    // Messages left when the answer finishes while they are queued again go out as a new one.
+    const left: PromptMessage[] = [];
+    for (const [at, entry] of rest.entries()) {
+      if (!session.isStreaming) {
+        left.push(...rest.slice(at).map((waitingEntry) => waitingEntry.message));
+        break;
+      }
+      conversation.queued.push(entry);
+      await session.prompt(entry.message.text, {
+        images: entry.message.images,
+        streamingBehavior: entry.delivery,
+      });
+    }
+    if (to !== "remove") left.push(picked.message);
+    if (left.length > 0 && !session.isStreaming) {
+      this.startRun(session, {
+        text: left.map((message) => message.text).join("\n\n"),
+        images: left.flatMap((message) => message.images),
+      });
+      return;
+    }
+    if (to === "remove") return;
+    if (to === "interrupt") {
+      // As an interrupting message does: the rest stays queued and is read with this one.
+      await this.interrupt(conversation);
+      this.startRun(session, picked.message);
+      return;
+    }
+    conversation.queued.push({ delivery: to, message: picked.message });
+    await session.prompt(picked.message.text, {
+      images: picked.message.images,
+      streamingBehavior: to,
+    });
+  }
+
+  /**
+   * Stops the answer of `conversation` for a message that goes on from there. Unlike Stop it keeps
+   * a goal or research run active. Pending approvals and questions block the run, so they are
+   * settled first.
+   */
+  private async interrupt(conversation: Conversation): Promise<void> {
+    conversation.interrupted = true;
+    this.denyAllApprovals(conversation);
+    this.skipAllQuestions(conversation);
+    await conversation.session.abort();
+    // Nothing was running, so no settling run will take the mark off.
+    if (!conversation.running) conversation.interrupted = false;
+  }
+
   /** Stops the answer of the open conversation. */
   private async abort(): Promise<void> {
     await this.stop(this.open);
@@ -1495,6 +1639,9 @@ export class AgentHost {
     // Pending approvals and questions block the run; settle them first or abort() would wait forever.
     this.denyAllApprovals(conversation);
     this.skipAllQuestions(conversation);
+    // Messages still waiting would start another turn; the composer takes them back instead.
+    conversation.session.clearQueue();
+    conversation.queued = [];
     await conversation.session.abort();
   }
 
@@ -1606,7 +1753,8 @@ export class AgentHost {
     this.persistGoal(conversation);
     this.applyActiveTools(conversation.session, this.liveScope(conversation));
     const goal = conversation.goal;
-    if (goal?.status !== "active") return;
+    // The message that interrupted the run carries the goal on.
+    if (goal?.status !== "active" || conversation.interrupted) return;
     const last = conversation.session.messages.findLast(
       (message): message is AssistantMessage => message.role === "assistant",
     );
@@ -1834,7 +1982,7 @@ export class AgentHost {
     this.persistResearch(conversation);
     this.applyActiveTools(conversation.session, this.liveScope(conversation));
     const run = conversation.research;
-    if (run?.status !== "active") return;
+    if (run?.status !== "active" || conversation.interrupted) return;
     run.turns += 1;
     const last = conversation.session.messages.findLast(
       (message): message is AssistantMessage => message.role === "assistant",
@@ -2724,6 +2872,8 @@ export class AgentHost {
       goalSaved: JSON.stringify(goalEntry(restoredGoal)),
       research: restoredResearch,
       researchSaved: JSON.stringify(researchEntry(restoredResearch)),
+      queued: [],
+      interrupted: false,
       toolCalls: 0,
       todoReminded: false,
       skillsBefore: Promise.resolve(""),
@@ -2843,6 +2993,9 @@ export class AgentHost {
         break;
       case "agent_settled":
         conversation.running = false;
+        // An interrupted run leaves its queue for the next one.
+        const waiting = this.waitingQueued(conversation);
+        conversation.queued = waiting ? [...waiting.steer, ...waiting.followUp] : [];
         conversation.trace.endRun();
         transcript.setEntryIds(chatEntryIds(conversation.session.sessionManager));
         transcript.flush();
@@ -2864,6 +3017,7 @@ export class AgentHost {
         this.afterGoalTurn(conversation);
         this.afterResearchTurn(conversation);
         this.afterTodoTurn(conversation);
+        conversation.interrupted = false;
         emit({ type: "sessions_changed" });
         this.emitActivity();
         break;
@@ -2893,6 +3047,9 @@ export class AgentHost {
         break;
       case "turn_start":
         conversation.trace.startStep();
+        break;
+      case "queue_update":
+        if (inWindow) emit({ type: "queue", queue: queuedMessages(conversation.session) });
         break;
       case "tool_execution_start":
         transcript.setToolStatus(event.toolCallId, "running");

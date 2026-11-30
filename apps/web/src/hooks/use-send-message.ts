@@ -24,30 +24,35 @@ function pendingMessage(text: string, attachments: Attachment[]): ChatMessage {
 
 /**
  * Sends `text` with the composer's attachments and clears the composer. The message shows in the
- * thread right away. When sending fails, the text and attachments go back into the composer so
- * nothing is lost.
+ * thread right away, or, while the agent is answering, in the queue of messages it has not read
+ * yet: `steer` reaches it after the tool calls running now, `followUp` once it has finished, and
+ * `interrupt` stops the answer and starts the next one from the message. When
+ * sending fails, the text and attachments go back into the composer so nothing is lost.
  */
 export function useSendMessage(bridge: DesktopBridge) {
   const prompt = usePrompt(bridge);
-  return (text: string) => {
+  return (text: string, delivery: "steer" | "followUp" | "interrupt" = "steer") => {
     const { attachments, setDraft, clear, restore } = useComposerStore.getState();
-    const { setPending } = useChatStore.getState();
-    setPending(pendingMessage(text, attachments));
+    const { setPending, status } = useChatStore.getState();
+    // A message queued mid-answer is not in the thread until the agent reads it; one that
+    // interrupts it takes its place at once.
+    if (status !== "running" || delivery === "interrupt")
+      setPending(pendingMessage(text, attachments));
     setDraft("");
     clear();
-    prompt.mutate(
-      {
+    // `mutateAsync`: a callback passed to `mutate` runs only for the latest call, and several
+    // messages can be in flight while the agent answers.
+    prompt
+      .mutateAsync({
         text,
         attachments: attachments.map(({ id: _id, preview: _preview, ...attachment }) => attachment),
-      },
-      {
-        onError: (error) => {
-          setPending(null);
-          setDraft(text);
-          restore(attachments);
-          toast.error(error.message);
-        },
-      },
-    );
+        delivery,
+      })
+      .catch((error: Error) => {
+        setPending(null);
+        setDraft(text);
+        restore(attachments);
+        toast.error(error.message);
+      });
   };
 }

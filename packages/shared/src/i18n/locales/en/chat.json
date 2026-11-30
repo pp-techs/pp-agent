@@ -158,9 +158,27 @@
     "scheduledTasks": "Schedules",
     "files": "Files"
   },
+  "queue": {
+    "label": "Messages waiting for the agent",
+    "steering": "Steering",
+    "followUp": "After finish",
+    "change": "Change how this is sent",
+    "remove": "Remove from queue"
+  },
   "composer": {
     "placeholder": "Ask the agent, or type / for more",
     "placeholderDisconnected": "Connect a model in Settings to start",
+    "placeholderRunning": "Steer the agent · Alt+Enter: send after it finishes · Ctrl+Enter: interrupt",
+    "delivery": {
+      "label": "Send while the agent works",
+      "steer": "Steer",
+      "steerHint": "Read after the tool calls running now",
+      "followUp": "Send after it finishes",
+      "followUpHint": "Wait until the agent is done (Alt+Enter)",
+      "interrupt": "Interrupt and send now",
+      "interruptHint": "Stop the answer, then start from this (Ctrl/Cmd+Enter)"
+    },
+    "steer": "Steer the agent",
     "ariaLabel": "Message",
     "removeAttachment": "Remove {{name}}",
     "removeToken": "Remove {{name}}",

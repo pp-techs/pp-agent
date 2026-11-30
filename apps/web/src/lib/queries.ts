@@ -206,8 +206,18 @@ export function useProviderCommands(bridge: DesktopBridge): ProviderCommands {
 
 export function usePrompt(bridge: DesktopBridge) {
   return useMutation({
-    mutationFn: (input: { text: string; attachments: Attachment[] }) =>
-      bridge.agent.command({ type: "prompt", ...input }),
+    mutationFn: (input: {
+      text: string;
+      attachments: Attachment[];
+      delivery?: "steer" | "followUp" | "interrupt";
+    }) => bridge.agent.command({ type: "prompt", ...input }),
+  });
+}
+
+export function useChangeQueued(bridge: DesktopBridge) {
+  return useMutation({
+    mutationFn: (input: AgentCommandMap["change_queued"]["params"]) =>
+      bridge.agent.command({ type: "change_queued", ...input }),
   });
 }
 

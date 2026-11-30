@@ -333,3 +333,121 @@ test("a scheduled run whose delivery throws is still released and recorded as fa
   });
   expect(disposed).toHaveBeenCalled();
 });
+
+test("a message sent while the agent answers waits in the queue until the agent reads it", async () => {
+  await host.handle({ type: "prompt", text: "hold-a", attachments: [] });
+  await until(async () => (await snapshot()).status === "running");
+  await host.handle({ type: "prompt", text: "hold-b", attachments: [], delivery: "steer" });
+  await host.handle({ type: "prompt", text: "hold-c", attachments: [], delivery: "followUp" });
+
+  // Pi queues a message a moment after the command returns.
+  await until(async () => (await snapshot()).queue.followUp.length === 1);
+  expect((await snapshot()).queue).toEqual({ steering: ["hold-b"], followUp: ["hold-c"] });
+  expect(events).toContainEqual({
+    type: "queue",
+    queue: { steering: ["hold-b"], followUp: ["hold-c"] },
+  });
+
+  for (const name of ["hold-a", "hold-b", "hold-c"]) model.release(name);
+  await until(async () => (await snapshot()).status === "idle");
+  const state = await snapshot();
+  expect(texts(state)).toEqual([
+    "hold-a",
+    "reply hold-a",
+    "hold-b",
+    "reply hold-b",
+    "hold-c",
+    "reply hold-c",
+  ]);
+  expect(state.queue).toEqual({ steering: [], followUp: [] });
+});
+
+test("a message sent with interrupt stops the answer and replaces it", async () => {
+  await host.handle({ type: "prompt", text: "hold-a", attachments: [] });
+  await until(async () => (await snapshot()).status === "running");
+
+  model.release("hold-b");
+  await host.handle({ type: "prompt", text: "hold-b", attachments: [], delivery: "interrupt" });
+  await until(async () => {
+    const state = await snapshot();
+    return state.status === "idle" && texts(state).includes("reply hold-b");
+  });
+  const state = await snapshot();
+  expect(texts(state)).toEqual(["hold-a", "hold-b", "reply hold-b"]);
+  expect(state.queue).toEqual({ steering: [], followUp: [] });
+});
+
+const queued = async () => (await snapshot()).queue;
+
+test("a queued message can be dropped, or sent another way", async () => {
+  await host.handle({ type: "prompt", text: "hold-a", attachments: [] });
+  await until(async () => (await snapshot()).status === "running");
+  await host.handle({ type: "prompt", text: "hold-b", attachments: [], delivery: "steer" });
+  await host.handle({ type: "prompt", text: "hold-c", attachments: [], delivery: "followUp" });
+  await host.handle({ type: "prompt", text: "hold-d", attachments: [], delivery: "followUp" });
+  await until(async () => (await queued()).followUp.length === 2);
+
+  // A follow-up becomes a steering message: it goes behind the ones already steering.
+  await host.handle({
+    type: "change_queued",
+    from: "followUp",
+    index: 0,
+    text: "hold-c",
+    to: "steer",
+  });
+  expect(await queued()).toEqual({ steering: ["hold-b", "hold-c"], followUp: ["hold-d"] });
+
+  await host.handle({
+    type: "change_queued",
+    from: "steer",
+    index: 0,
+    text: "hold-b",
+    to: "remove",
+  });
+  expect(await queued()).toEqual({ steering: ["hold-c"], followUp: ["hold-d"] });
+
+  // A message already read cannot be changed, nor can another one in its place.
+  await expect(
+    host.handle({ type: "change_queued", from: "steer", index: 3, text: "hold-c", to: "remove" }),
+  ).rejects.toThrow("already read");
+  await expect(
+    host.handle({ type: "change_queued", from: "steer", index: 0, text: "hold-b", to: "remove" }),
+  ).rejects.toThrow("already read");
+  expect(await queued()).toEqual({ steering: ["hold-c"], followUp: ["hold-d"] });
+});
+
+test("a queued message can interrupt the answer, and the others are still read after it", async () => {
+  await host.handle({ type: "prompt", text: "hold-a", attachments: [] });
+  await until(async () => (await snapshot()).status === "running");
+  await host.handle({ type: "prompt", text: "hold-b", attachments: [], delivery: "followUp" });
+  await host.handle({ type: "prompt", text: "hold-c", attachments: [], delivery: "followUp" });
+  await until(async () => (await queued()).followUp.length === 2);
+
+  for (const name of ["hold-b", "hold-c"]) model.release(name);
+  await host.handle({
+    type: "change_queued",
+    from: "followUp",
+    index: 1,
+    text: "hold-c",
+    to: "interrupt",
+  });
+  await until(async () => {
+    const state = await snapshot();
+    return state.status === "idle" && texts(state).includes("reply hold-b");
+  });
+  const state = await snapshot();
+  expect(texts(state)).toEqual(["hold-a", "hold-c", "reply hold-c", "hold-b", "reply hold-b"]);
+  expect(state.queue).toEqual({ steering: [], followUp: [] });
+});
+
+test("stopping the answer drops the messages the agent had not read", async () => {
+  await host.handle({ type: "prompt", text: "hold-a", attachments: [] });
+  await until(async () => (await snapshot()).status === "running");
+  await host.handle({ type: "prompt", text: "hold-b", attachments: [] });
+
+  await host.handle({ type: "abort" });
+  await until(async () => (await snapshot()).status === "idle");
+  const state = await snapshot();
+  expect(state.queue).toEqual({ steering: [], followUp: [] });
+  expect(texts(state)).not.toContain("hold-b");
+});

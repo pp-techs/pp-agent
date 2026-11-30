@@ -16,6 +16,8 @@ import { ComposerMenu } from "@/components/chat/composer-menu";
 import { ComposerToken } from "@/components/chat/composer-token";
 import { GoalBanner } from "@/components/chat/goal-banner";
 import { HelperPanel } from "@/components/chat/helper-panel";
+import { QueuedMessages } from "@/components/chat/queued-messages";
+import { SendModeMenu } from "@/components/chat/send-mode-menu";
 import { ResearchBanner } from "@/components/chat/research-banner";
 import { TodoPanel } from "@/components/chat/todo-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
@@ -204,7 +206,21 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
           question: parsedResearch.question,
           depth: parsedResearch.depth ?? "standard",
         });
-    } else if (canSend && !running && !sending) send(draft);
+    } else if (canSend && !sending) send(draft);
+  }
+
+  /** Stops the answer; messages the agent had not read yet go back into the draft. */
+  function stop() {
+    const { steering, followUp } = useChatStore.getState().queue;
+    const unread = [...steering, ...followUp];
+    abort.mutate(undefined, {
+      onSuccess: () => {
+        if (unread.length === 0) return;
+        const current = useComposerStore.getState().draft;
+        setDraft([...unread, current].filter(Boolean).join("\n\n"));
+      },
+      onError: (error) => toast.error(error.message),
+    });
   }
 
   async function attach(files: File[]) {
@@ -260,6 +276,12 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
     }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      // While the agent answers, Enter steers, Alt+Enter holds the message until the agent has
+      // finished, and Ctrl/Cmd+Enter stops the answer and sends it at once.
+      if (running && (event.altKey || event.metaKey || event.ctrlKey)) {
+        if (canSend && !sending) send(draft, event.altKey ? "followUp" : "interrupt");
+        return;
+      }
       formRef.current?.requestSubmit();
     }
   }
@@ -296,6 +318,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
       <TodoPanel />
       <GoalBanner bridge={bridge} />
       <ResearchBanner bridge={bridge} />
+      <QueuedMessages bridge={bridge} />
       <form
         ref={formRef}
         onSubmit={onSubmit}
@@ -369,7 +392,11 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
                   }}
                   onPaste={onPaste}
                   placeholder={
-                    disabled ? t("composer.placeholderDisconnected") : t("composer.placeholder")
+                    disabled
+                      ? t("composer.placeholderDisconnected")
+                      : running
+                        ? t("composer.placeholderRunning")
+                        : t("composer.placeholder")
                   }
                   aria-label={t("composer.ariaLabel")}
                   data-composer-input
@@ -401,30 +428,34 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
                 onCancel={recorder.cancel}
               />
             )}
-            {running ? (
+            {/* Mid-answer, a message typed turns the stop button into a send button. */}
+            {running && !canSend ? (
               <InputGroupButton
                 type="button"
                 variant="default"
                 size="icon-sm"
                 className="size-9 rounded-full"
                 aria-label={t("common:actions.stop")}
-                onClick={() =>
-                  abort.mutate(undefined, { onError: (error) => toast.error(error.message) })
-                }
+                onClick={stop}
               >
                 <SquareIcon className="fill-current" />
               </InputGroupButton>
             ) : (
-              <InputGroupButton
-                type="submit"
-                variant="default"
-                size="icon-sm"
-                disabled={!canSend || sending}
-                className="size-9 rounded-full"
-                aria-label={t("common:actions.send")}
-              >
-                <ArrowUpIcon />
-              </InputGroupButton>
+              <>
+                {running && canSend && !sending && (
+                  <SendModeMenu onSend={(mode) => send(draft, mode)} />
+                )}
+                <InputGroupButton
+                  type="submit"
+                  variant="default"
+                  size="icon-sm"
+                  disabled={!canSend || sending}
+                  className="size-9 rounded-full"
+                  aria-label={running ? t("composer.steer") : t("common:actions.send")}
+                >
+                  <ArrowUpIcon />
+                </InputGroupButton>
+              </>
             )}
           </div>
         </InputGroup>
