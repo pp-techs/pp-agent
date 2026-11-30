@@ -1,34 +1,26 @@
 import * as React from "react";
 import type { DesktopBridge } from "@workspace/shared";
 import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@workspace/ui/components/attachment";
-import {
   InputGroup,
-  InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@workspace/ui/components/input-group";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpIcon, FileTextIcon, SquareIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { cn } from "@workspace/ui/lib/utils";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { ComposerAttachments } from "@/components/chat/composer-attachments";
 import { ComposerMenu } from "@/components/chat/composer-menu";
 import { ComposerToken } from "@/components/chat/composer-token";
 import { GoalBanner } from "@/components/chat/goal-banner";
 import { HelperPanel } from "@/components/chat/helper-panel";
 import { ResearchBanner } from "@/components/chat/research-banner";
-import { InlineImage } from "@/components/chat/inline-image";
 import { TodoPanel } from "@/components/chat/todo-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { SlashSuggestions } from "@/components/chat/slash-suggestions";
+import { YoloButton } from "@/components/chat/yolo-button";
 import { VoiceControls } from "@/components/chat/voice-controls";
 import { SettingsModal } from "@/components/modals/settings-modal";
 import { useSendMessage } from "@/hooks/use-send-message";
@@ -55,10 +47,11 @@ import {
   tokensPrefix,
   useSlashItems,
 } from "@/lib/slash-commands";
+import { splitTokens } from "@/lib/attachment-tokens";
 import { insertTranscript } from "@/lib/voice-input";
 import { QuestionCard } from "@/components/chat/question-card";
 import { useChatStore } from "@/stores/chat-store";
-import { toAttachments, useComposerStore } from "@/stores/composer-store";
+import { addFiles, useComposerStore } from "@/stores/composer-store";
 import { useWebSession } from "@/lib/web-bridge";
 
 const MICROPHONE_AVAILABLE = window.isSecureContext && Boolean(navigator.mediaDevices);
@@ -73,7 +66,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
   const uploading = useWebSession((state) => state.uploads > 0);
   const draft = useComposerStore((state) => state.draft);
   const attachments = useComposerStore((state) => state.attachments);
-  const { setDraft, add, remove } = useComposerStore.getState();
+  const { setDraft, remove } = useComposerStore.getState();
   const abort = useAbort(bridge);
   const respondQuestion = useRespondQuestion(bridge);
   const setGoal = useSetGoal(bridge);
@@ -87,6 +80,8 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
   const { t } = useTranslation(["chat", "common"]);
   const { commands, skills } = useSlashItems(bridge);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const highlightRef = React.useRef<HTMLDivElement>(null);
   const voice = useQuery(voiceQuery(bridge));
 
   /** Writes the transcript into the draft at the cursor; the person sends it when ready. */
@@ -130,6 +125,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
   // The skills (or `/goal`) the message starts with are shown as chips; the textarea holds the rest.
   const { tokens, prefix } = leadingTokens(draft, skills);
   const text = draft.slice(prefix.length);
+  const textParts = splitTokens(text);
   const slash = slashQuery(text);
   // Skills can be added at any point of the text; a command only opens an empty message.
   const suggestions = ((): SlashItem[] => {
@@ -211,24 +207,20 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
     } else if (canSend && !running && !sending) send(draft);
   }
 
-  async function pick() {
+  async function attach(files: File[]) {
+    if (files.length === 0) return;
     try {
-      add(await bridge.files.pick());
+      await addFiles(bridge, files);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
-    focusComposer();
   }
 
-  async function onPaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+  function onPaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
     const files = Array.from(event.clipboardData.files);
     if (files.length === 0) return;
     event.preventDefault();
-    try {
-      add(await toAttachments(bridge, files));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
-    }
+    void attach(files);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -317,30 +309,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
         )}
         <InputGroup className="h-auto flex-col rounded-[28px] bg-muted/60 has-[[data-slot=input-group-control]:focus-visible]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0 dark:bg-input/40">
           {attachments.length > 0 && (
-            <InputGroupAddon align="block-start" className="flex-wrap gap-2">
-              {attachments.map((attachment) => (
-                <Attachment key={attachment.id} size="sm">
-                  <AttachmentMedia variant={attachment.data ? "image" : "icon"}>
-                    {attachment.data ? (
-                      <InlineImage data={attachment.data} mimeType={attachment.mimeType} alt="" />
-                    ) : (
-                      <FileTextIcon />
-                    )}
-                  </AttachmentMedia>
-                  <AttachmentContent>
-                    <AttachmentTitle>{attachment.name}</AttachmentTitle>
-                  </AttachmentContent>
-                  <AttachmentActions>
-                    <AttachmentAction
-                      aria-label={t("composer.removeAttachment", { name: attachment.name })}
-                      onClick={() => remove(attachment.id)}
-                    >
-                      <XIcon />
-                    </AttachmentAction>
-                  </AttachmentActions>
-                </Attachment>
-              ))}
-            </InputGroupAddon>
+            <ComposerAttachments attachments={attachments} onRemove={remove} />
           )}
           <div className="flex w-full flex-wrap items-end gap-1 p-2">
             <ComposerMenu
@@ -348,9 +317,10 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
               disabled={disabled}
               commands={commands}
               skills={skills}
-              onAttach={() => void pick()}
+              onAttach={() => fileInputRef.current?.click()}
               onPick={pickItem}
             />
+            <YoloButton bridge={bridge} />
             {/* The first row: the skills (or `/goal`) the message starts with as chips, then the text. */}
             <div className="order-first flex basis-full flex-wrap items-start">
               {tokens.map((token, index) => (
@@ -362,28 +332,54 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
                   onRemove={() => removeToken(index)}
                 />
               ))}
-              <InputGroupTextarea
-                ref={textareaRef}
-                value={text}
-                onChange={(event) => {
-                  setDraft(prefix + event.target.value);
-                  setActiveIndex(0);
-                }}
-                onPaste={(event) => void onPaste(event)}
-                placeholder={
-                  disabled ? t("composer.placeholderDisconnected") : t("composer.placeholder")
-                }
-                aria-label={t("composer.ariaLabel")}
-                data-composer-input
-                aria-controls={showSuggestions ? "slash-suggestions" : undefined}
-                aria-activedescendant={showSuggestions ? `slash-option-${active}` : undefined}
-                className={cn(
-                  "max-h-52 min-h-9 py-2",
-                  tokens.length > 0 ? "basis-full px-3" : "min-w-0 px-3",
+              {/* The attachment marks in the text sit on a soft pill; the text is the textarea's own,
+                  this layer behind it only paints the pills and must line up with it exactly. */}
+              <div
+                className={cn("relative flex min-w-0 flex-1", tokens.length > 0 && "basis-full")}
+              >
+                {textParts.some((part) => part.token) && (
+                  <div
+                    ref={highlightRef}
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-base break-words whitespace-pre-wrap text-transparent md:text-sm"
+                  >
+                    {textParts.map((part, index) =>
+                      part.token ? (
+                        <mark key={index} className="rounded-md bg-foreground/10 text-transparent">
+                          {part.text}
+                        </mark>
+                      ) : (
+                        part.text
+                      ),
+                    )}
+                    {/* A trailing newline needs a line of its own, as in the textarea. */}
+                    {"\u200b"}
+                  </div>
                 )}
-                disabled={disabled}
-                onKeyDown={onKeyDown}
-              />
+                <InputGroupTextarea
+                  ref={textareaRef}
+                  value={text}
+                  onChange={(event) => {
+                    setDraft(prefix + event.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onPaste={onPaste}
+                  placeholder={
+                    disabled ? t("composer.placeholderDisconnected") : t("composer.placeholder")
+                  }
+                  aria-label={t("composer.ariaLabel")}
+                  data-composer-input
+                  aria-controls={showSuggestions ? "slash-suggestions" : undefined}
+                  aria-activedescendant={showSuggestions ? `slash-option-${active}` : undefined}
+                  className="relative max-h-52 min-h-9 px-3 py-2"
+                  disabled={disabled}
+                  onKeyDown={onKeyDown}
+                  onScroll={(event) => {
+                    if (highlightRef.current)
+                      highlightRef.current.scrollTop = event.currentTarget.scrollTop;
+                  }}
+                />
+              </div>
             </div>
             {/* The model (with its thinking level) takes the room left on the controls row. */}
             <div className="flex min-w-0 flex-1 justify-end">
@@ -428,6 +424,18 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
             )}
           </div>
         </InputGroup>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          hidden
+          tabIndex={-1}
+          onChange={(event) => {
+            void attach(Array.from(event.currentTarget.files ?? []));
+            // The same file can be picked again.
+            event.currentTarget.value = "";
+          }}
+        />
       </form>
     </>
   );

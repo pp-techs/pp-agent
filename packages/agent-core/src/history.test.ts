@@ -92,6 +92,17 @@ describe("summarizeUsage", () => {
     expect(summarizeUsage([reply(10, 5, 0)])).toMatchObject({ cost: null, costPartial: false });
   });
 
+  test("prices a reply saved without a cost from the model's price", () => {
+    const saved = { ...reply(1_000_000, 500_000, 0), provider: "gw", model: "m" } as AgentMessage;
+    const price = { input: 4, output: 20, cacheRead: 0, cacheWrite: 0 };
+    expect(
+      summarizeUsage([saved], (provider, model) =>
+        provider === "gw" && model === "m" ? price : undefined,
+      ),
+    ).toMatchObject({ cost: 14, costPartial: false });
+    expect(summarizeUsage([saved], () => undefined)).toMatchObject({ cost: null });
+  });
+
   test("mixed replies give a partial cost", () => {
     expect(summarizeUsage([reply(10, 5, 0.25), reply(10, 5, 0)])).toMatchObject({
       cost: 0.25,

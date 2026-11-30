@@ -11,6 +11,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { InputGroupButton } from "@workspace/ui/components/input-group";
 import { PaperclipIcon, PlusIcon, SettingsIcon, SparklesIcon, TerminalIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -37,20 +38,25 @@ export function ComposerMenu({
   const { t } = useTranslation("chat");
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <InputGroupButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-9 rounded-full text-foreground outline-none focus-visible:ring-0 [&_svg:not([class*='size-'])]:size-5"
-            aria-label={t("composerMenu.add")}
-            disabled={disabled}
-          />
-        }
-      >
-        <PlusIcon />
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" />}>
+          <DropdownMenuTrigger
+            render={
+              <InputGroupButton
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-9 rounded-full text-foreground outline-none focus-visible:ring-0 [&_svg:not([class*='size-'])]:size-5"
+                aria-label={t("composerMenu.add")}
+                disabled={disabled}
+              />
+            }
+          >
+            <PlusIcon />
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("composerMenu.add")}</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent align="start" side="top" className="w-60">
         <DropdownMenuItem onClick={onAttach}>
           <PaperclipIcon />

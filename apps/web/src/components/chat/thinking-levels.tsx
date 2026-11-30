@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { useSetThinkingLevel } from "@/lib/queries";
 import { useChatStore } from "@/stores/chat-store";
 
-/** Width of the slider's thumb (`size-6`); the tick marks line up with the thumb's travel. */
-const THUMB = "1.5rem";
+/** Width of the slider's thumb (`size-4`); the tick marks line up with the thumb's travel. */
+const THUMB = "1rem";
 
 /**
  * Thinking (reasoning effort) of the open conversation, as a stepped slider in the model menu,
@@ -37,17 +37,17 @@ export function ThinkingLevels({ bridge }: { bridge: DesktopBridge }) {
   const last = levels.length - 1;
 
   return (
-    <div className="flex flex-col gap-3 border-t p-3" title={t("thinking.description")}>
-      <div className="flex items-baseline justify-between gap-2 text-sm">
+    <div className="flex flex-col gap-2 border-t p-2.5" title={t("thinking.description")}>
+      <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="font-medium">{t("thinking.title")}</span>
         <span className="text-muted-foreground">{t(`thinking.levels.${level}.label`)}</span>
       </div>
       {/* One line, so the menu keeps its height whatever the level's hint says. */}
-      <p className="-mt-2 truncate text-xs text-muted-foreground">
+      <p className="-mt-1 truncate text-[11px] text-muted-foreground">
         {t(`thinking.levels.${level}.hint`)}
       </p>
       <div className="flex flex-col gap-1.5">
-        <div className="flex justify-between text-xs text-muted-foreground">
+        <div className="flex justify-between text-[11px] text-muted-foreground">
           <span>{t("thinking.faster")}</span>
           <span>{t("thinking.smarter")}</span>
         </div>

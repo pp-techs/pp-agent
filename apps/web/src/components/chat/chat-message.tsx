@@ -41,6 +41,7 @@ import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
 import { ChangedFilesTrace, extractChangedFiles } from "@/components/chat/changed-files-trace";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@workspace/ui/components/dialog";
 import { InlineImage } from "@/components/chat/inline-image";
 import { MessageEditor } from "@/components/chat/message-editor";
 import {
@@ -417,32 +418,57 @@ function UserMessageContent({ message }: { message: ChatMessage }) {
           ))}
         </div>
       )}
-      {(images.length > 0 || files.length > 0) && (
-        <div className="flex max-w-[80%] flex-wrap justify-end gap-2 self-end">
-          {images.map((image, index) => (
-            <InlineImage
-              key={index}
-              data={image.data}
-              mimeType={image.mimeType}
-              alt={t("message.attachedImage")}
-              className="max-h-48 max-w-64 rounded-xl border object-cover"
-            />
-          ))}
-          {files.map((file) => (
-            <Attachment key={file.path} size="sm" title={file.path}>
-              <AttachmentMedia>
-                <FileTextIcon />
-              </AttachmentMedia>
-              <AttachmentContent>
-                <AttachmentTitle>{file.name}</AttachmentTitle>
-              </AttachmentContent>
-            </Attachment>
-          ))}
-        </div>
-      )}
-      {text && (
+      {(text || images.length > 0 || files.length > 0) && (
         <Bubble align="end" variant="muted">
-          <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>
+          <BubbleContent className="flex flex-col gap-2">
+            {(images.length > 0 || files.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {images.map((image, index) => (
+                  <Dialog key={index}>
+                    <DialogTrigger
+                      render={
+                        <button
+                          type="button"
+                          aria-label={t("message.viewImage", { number: index + 1 })}
+                          className="relative size-16 shrink-0 cursor-zoom-in rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        />
+                      }
+                    >
+                      <InlineImage
+                        data={image.data}
+                        mimeType={image.mimeType}
+                        alt={t("message.attachedImage")}
+                        className="size-full rounded-xl object-cover"
+                      />
+                      <span className="absolute bottom-1 left-1 rounded-md bg-black/60 px-1 text-[10px] leading-4 font-medium text-white">
+                        #{index + 1}
+                      </span>
+                    </DialogTrigger>
+                    <DialogContent className="w-auto gap-0 p-2 sm:max-w-[min(90vw,64rem)]">
+                      <DialogTitle className="sr-only">{t("message.attachedImage")}</DialogTitle>
+                      <InlineImage
+                        data={image.data}
+                        mimeType={image.mimeType}
+                        alt={t("message.attachedImage")}
+                        className="max-h-[80vh] max-w-full rounded-2xl object-contain"
+                      />
+                    </DialogContent>
+                  </Dialog>
+                ))}
+                {files.map((file) => (
+                  <Attachment key={file.path} size="sm" title={file.path}>
+                    <AttachmentMedia>
+                      <FileTextIcon />
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>{file.name}</AttachmentTitle>
+                    </AttachmentContent>
+                  </Attachment>
+                ))}
+              </div>
+            )}
+            {text && <span className="whitespace-pre-wrap">{text}</span>}
+          </BubbleContent>
         </Bubble>
       )}
     </>

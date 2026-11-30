@@ -2336,8 +2336,12 @@ export class AgentHost {
   /** Tokens and estimated cost over every reply of the open conversation, as billed. */
   private usage(): SessionUsage {
     const entries = this.session?.sessionManager.getEntries() ?? [];
+    const runtime = this.services?.runtime;
     return summarizeUsage(
       entries.flatMap((entry) => (entry.type === "message" ? [entry.message] : [])),
+      (provider, model) =>
+        runtime?.getModels().find((known) => known.provider === provider && known.id === model)
+          ?.cost,
     );
   }
 

@@ -60,12 +60,12 @@ export function ChatOutline({ turns }: { turns: OutlineTurn[] }) {
                   scrollToMessage(turn.key, { align: "start" });
                   event.currentTarget.blur();
                 }}
-                className="flex h-2.5 w-8 items-center justify-end"
+                className="flex h-2.5 w-6 items-center justify-center"
               >
                 <span
                   className={cn(
                     "h-0.5 rounded-full bg-muted-foreground/40 transition-all group-hover/outline:bg-foreground",
-                    active ? "w-6 bg-foreground" : "w-4",
+                    active ? "w-5 bg-foreground" : "w-3",
                   )}
                 />
               </button>

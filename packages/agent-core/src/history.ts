@@ -386,11 +386,23 @@ export function userContent(message: AgentMessage): {
 // Usage and cost
 // -------------------------------------------------------------------------------------------
 
+/** Price of a model in dollars per million tokens. */
+export interface ModelPrice {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
 /**
  * Sums the token usage of every assistant reply. A reply that used tokens but has no cost came from
- * a model without a known price: it is left out of `cost`, and `costPartial` says so.
+ * a model without a known price: it is left out of `cost`, and `costPartial` says so. `priceOf`
+ * prices such a reply from the model's price today, for replies saved before the model had one.
  */
-export function summarizeUsage(messages: readonly AgentMessage[]): SessionUsage {
+export function summarizeUsage(
+  messages: readonly AgentMessage[],
+  priceOf?: (provider: string, model: string) => ModelPrice | undefined,
+): SessionUsage {
   const usage: SessionUsage = {
     input: 0,
     output: 0,
@@ -410,7 +422,18 @@ export function summarizeUsage(messages: readonly AgentMessage[]): SessionUsage 
     usage.output += output;
     usage.cacheRead += cacheRead;
     usage.cacheWrite += cacheWrite;
-    const total = reply.cost?.total ?? 0;
+    let total = reply.cost?.total ?? 0;
+    if (total <= 0) {
+      const price = priceOf?.(message.provider, message.model);
+      if (price) {
+        total =
+          (input * price.input +
+            output * price.output +
+            cacheRead * price.cacheRead +
+            cacheWrite * price.cacheWrite) /
+          1_000_000;
+      }
+    }
     if (total > 0) {
       usage.cost = (usage.cost ?? 0) + total;
       priced += 1;

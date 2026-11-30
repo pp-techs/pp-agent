@@ -36,7 +36,10 @@ export function useSendMessage(bridge: DesktopBridge) {
     setDraft("");
     clear();
     prompt.mutate(
-      { text, attachments: attachments.map(({ id: _id, ...attachment }) => attachment) },
+      {
+        text,
+        attachments: attachments.map(({ id: _id, preview: _preview, ...attachment }) => attachment),
+      },
       {
         onError: (error) => {
           setPending(null);
