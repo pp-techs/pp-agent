@@ -150,9 +150,27 @@
     "scheduledTasks": "Tác vụ theo lịch",
     "files": "Tệp"
   },
+  "queue": {
+    "label": "Tin nhắn đang chờ Agent",
+    "steering": "Điều hướng",
+    "followUp": "Sau khi xong",
+    "change": "Đổi cách gửi tin này",
+    "remove": "Xóa khỏi hàng chờ"
+  },
   "composer": {
     "placeholder": "Hỏi Agent, hoặc gõ / để xem thêm",
     "placeholderDisconnected": "Hãy kết nối một mô hình trong Cài đặt để bắt đầu",
+    "placeholderRunning": "Điều hướng Agent · Alt+Enter: gửi sau khi Agent xong · Ctrl+Enter: ngắt",
+    "delivery": {
+      "label": "Gửi khi Agent đang làm việc",
+      "steer": "Điều hướng",
+      "steerHint": "Agent đọc sau các lệnh công cụ đang chạy",
+      "followUp": "Gửi sau khi xong",
+      "followUpHint": "Chờ Agent làm xong (Alt+Enter)",
+      "interrupt": "Ngắt và gửi ngay",
+      "interruptHint": "Dừng câu trả lời rồi bắt đầu từ tin này (Ctrl/Cmd+Enter)"
+    },
+    "steer": "Điều hướng Agent",
     "ariaLabel": "Tin nhắn",
     "removeAttachment": "Xóa {{name}}",
     "removeToken": "Bỏ {{name}}",

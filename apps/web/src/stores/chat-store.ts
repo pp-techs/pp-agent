@@ -7,6 +7,7 @@ import type {
   ApprovalRequest,
   ChatMessage,
   QuestionRequest,
+  QueuedMessages,
   ModelSummary,
   SessionActivity,
   WorkspaceSummary,
@@ -34,6 +35,8 @@ interface ChatState {
   approvals: Record<string, ApprovalRequest>;
   /** Pending questions of `ask_user` keyed by request id. */
   questions: Record<string, QuestionRequest>;
+  /** Messages sent while the agent was answering that it has not read yet. */
+  queue: QueuedMessages;
   /** Model of the open conversation. */
   model: ModelSummary | null;
   /** Agent of the open conversation. */
@@ -67,6 +70,7 @@ export const useChatStore = create<ChatState>()((set) => ({
   echoKeys: {},
   approvals: {},
   questions: {},
+  queue: { steering: [], followUp: [] },
   model: null,
   agent: null,
   thinking: { level: "off", available: [] },
@@ -105,6 +109,7 @@ export const useChatStore = create<ChatState>()((set) => ({
             questions: Object.fromEntries(
               snapshot.questions.map((request) => [request.requestId, request]),
             ),
+            queue: snapshot.queue,
             model: snapshot.model,
             agent: snapshot.agent,
             thinking: snapshot.thinking,
@@ -158,6 +163,8 @@ export const useChatStore = create<ChatState>()((set) => ({
         }
         case "context":
           return { context: event.context };
+        case "queue":
+          return { queue: event.queue };
         case "research":
           return { research: event.research };
         case "activity":

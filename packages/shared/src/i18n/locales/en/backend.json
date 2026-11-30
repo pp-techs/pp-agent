@@ -162,6 +162,7 @@
     "notInHistory": "That conversation is not in this app's history.",
     "enterName": "Enter a name.",
     "waitForAnswer": "Wait for the answer to finish.",
+    "queuedGone": "The agent has already read this message.",
     "tooShort": "This conversation is still short, so there is nothing to summarize yet.",
     "attachmentNoFile": "{{name}} has no file to copy.",
     "attachmentExists": "The file {{path}} already exists in the other workspace, so this temporary chat cannot move there.",

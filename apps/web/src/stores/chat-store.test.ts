@@ -19,6 +19,7 @@ function snapshot(overrides: Partial<AgentSnapshot> = {}): AgentSnapshot {
     messages: [],
     approvals: [],
     questions: [],
+    queue: { steering: [], followUp: [] },
     model: null,
     agent: null,
     thinking: { level: "off", available: [] },
