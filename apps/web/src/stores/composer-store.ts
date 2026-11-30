@@ -5,6 +5,22 @@ import { insertTokens, tokenFor, withoutAttachmentToken } from "@/lib/attachment
 import { i18n } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 
+/** A selection in the draft, from `start` to `end`. */
+export interface DraftSelection {
+  start: number;
+  end: number;
+}
+
+/** The selection of the message box, in the draft; the end of the draft without a message box. */
+export function draftSelection(): DraftSelection {
+  const { draft } = useComposerStore.getState();
+  const textarea = document.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]");
+  // The textarea holds the draft without the chips in front of it.
+  const offset = textarea ? draft.length - textarea.value.length : 0;
+  if (!textarea) return { start: draft.length, end: draft.length };
+  return { start: textarea.selectionStart + offset, end: textarea.selectionEnd + offset };
+}
+
 /** What the composer holds for an attachment; `preview` is a small picture for the composer only. */
 export interface PreviewedAttachment extends Attachment {
   preview?: string;
@@ -19,7 +35,9 @@ interface ComposerState {
   setDraft: (draft: string) => void;
   attachments: DraftAttachment[];
   /** Adds attachments, and a mark for each into the draft where the caret is. */
-  add: (attachments: PreviewedAttachment[]) => void;
+  add: (attachments: PreviewedAttachment[], at?: DraftSelection) => string[];
+  /** Sets the preview of an attachment that is still in the composer. */
+  setPreview: (id: string, preview: string) => void;
   /** Drops an attachment and its mark from the draft. */
   remove: (id: string) => void;
   clear: () => void;
@@ -35,28 +53,31 @@ export const useComposerStore = create<ComposerState>()((set) => ({
   draft: "",
   setDraft: (draft) => set({ draft }),
   attachments: [],
-  add: (incoming) =>
+  add: (incoming, at) => {
+    const added = incoming.map((attachment) => ({ ...attachment, id: newId() }));
+    if (added.length === 0) return [];
+    // Where the person was when they attached, not where the caret is once the files are ready.
+    const { start, end } = at ?? draftSelection();
     set((state) => {
-      if (incoming.length === 0) return state;
-      const attachments = [
-        ...state.attachments,
-        ...incoming.map((attachment) => ({ ...attachment, id: newId() })),
-      ];
-      const tokens = incoming.map((_, index) =>
+      const attachments = [...state.attachments, ...added];
+      const tokens = added.map((_, index) =>
         tokenFor(attachments, state.attachments.length + index),
       );
-      const textarea = document.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]");
-      // The textarea holds the draft without the chips in front of it.
-      const offset = textarea ? state.draft.length - textarea.value.length : 0;
-      const start = textarea ? textarea.selectionStart + offset : state.draft.length;
-      const end = textarea ? textarea.selectionEnd + offset : start;
       const result = insertTokens(state.draft, tokens, start, end);
+      const textarea = document.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]");
+      const offset = textarea ? state.draft.length - textarea.value.length : 0;
       requestAnimationFrame(() => {
         textarea?.focus();
         textarea?.setSelectionRange(result.caret - offset, result.caret - offset);
       });
       return { attachments, draft: result.draft };
-    }),
+    });
+    return added.map((attachment) => attachment.id);
+  },
+  setPreview: (id, preview) =>
+    set((state) => ({
+      attachments: state.attachments.map((item) => (item.id === id ? { ...item, preview } : item)),
+    })),
   remove: (id) =>
     set((state) => {
       const index = state.attachments.findIndex((item) => item.id === id);
@@ -92,15 +113,16 @@ async function previewOf(file: File): Promise<string | undefined> {
 
 /** Attaches files (picked, dropped or pasted); throws when one cannot be attached. */
 export async function addFiles(bridge: DesktopBridge, files: File[]): Promise<void> {
-  const [attachments, previews] = await Promise.all([
-    toAttachments(bridge, files),
-    Promise.all(files.map(previewOf)),
-  ]);
-  useComposerStore.getState().add(
-    attachments.map((attachment, index) => ({
-      ...attachment,
-      preview: previews[index],
-    })),
+  const at = draftSelection();
+  const { add, setPreview } = useComposerStore.getState();
+  const ids = add(await toAttachments(bridge, files), at);
+  // The attachments are in the composer (and can be sent) before their pictures are drawn.
+  await Promise.all(
+    files.map(async (file, index) => {
+      const id = ids[index];
+      const preview = id ? await previewOf(file) : undefined;
+      if (id && preview) setPreview(id, preview);
+    }),
   );
 }
 

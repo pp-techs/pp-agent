@@ -275,6 +275,10 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
     <>
       {question && (
         <div className="mx-auto w-full max-w-3xl px-3 pb-[max(var(--safe-bottom),0.75rem)] md:px-6 md:pb-6">
+          {/* The composer is hidden while the agent asks; the switch stays within reach. */}
+          <div className="mb-1 flex justify-end">
+            <YoloButton bridge={bridge} />
+          </div>
           <QuestionCard
             key={question.requestId}
             request={question}
@@ -341,7 +345,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
                   <div
                     ref={highlightRef}
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-base break-words whitespace-pre-wrap text-transparent md:text-sm"
+                    className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 [scrollbar-gutter:stable] text-base break-words whitespace-pre-wrap text-transparent md:text-sm"
                   >
                     {textParts.map((part, index) =>
                       part.token ? (
@@ -371,7 +375,7 @@ export function PromptComposer({ bridge, disabled }: { bridge: DesktopBridge; di
                   data-composer-input
                   aria-controls={showSuggestions ? "slash-suggestions" : undefined}
                   aria-activedescendant={showSuggestions ? `slash-option-${active}` : undefined}
-                  className="relative max-h-52 min-h-9 px-3 py-2"
+                  className="relative max-h-52 min-h-9 px-3 py-2 [scrollbar-gutter:stable]"
                   disabled={disabled}
                   onKeyDown={onKeyDown}
                   onScroll={(event) => {
