@@ -119,4 +119,83 @@ describe("workbench store", () => {
     store().prune(SESSION, (tab) => tab.kind !== "terminal" || tab.id === "t2");
     expect(keys(0)).toEqual(["chat", "terminal:t2"]);
   });
+  it("replaces the temporary tab with the next one, in place, until it is kept", () => {
+    store().add(SESSION, file("a.md"));
+    store().preview(SESSION, file("b.md"));
+    store().add(SESSION, { kind: "terminal", id: "t1" });
+    store().preview(SESSION, file("c.md"));
+    expect(keys(0)).toEqual(["chat", "file:a.md", "file:c.md", "terminal:t1"]);
+    expect(bench().groups[0].active).toBe("file:c.md");
+    expect(bench().groups[0].preview).toBe("file:c.md");
+
+    store().keep(SESSION, "file:c.md");
+    expect(bench().groups[0].preview).toBeUndefined();
+    store().preview(SESSION, file("d.md"));
+    expect(keys(0)).toEqual(["chat", "file:a.md", "file:c.md", "terminal:t1", "file:d.md"]);
+  });
+
+  it("shows a pinned tab as it is when previewed, and pins a temporary one opened for good", () => {
+    store().add(SESSION, file("a.md"));
+    store().preview(SESSION, file("b.md"));
+    store().preview(SESSION, file("a.md"));
+    expect(bench().groups[0].active).toBe("file:a.md");
+    expect(bench().groups[0].preview).toBe("file:b.md");
+
+    store().add(SESSION, file("b.md"));
+    expect(bench().groups[0].preview).toBeUndefined();
+    expect(keys(0)).toEqual(["chat", "file:a.md", "file:b.md"]);
+  });
+
+  it("forgets the temporary tab when it closes or moves, and follows it when renamed", () => {
+    store().preview(SESSION, file("docs/a.md"));
+    store().renameFile(WORKSPACE, "docs", "notes");
+    expect(bench().groups[0].preview).toBe("file:notes/a.md");
+
+    store().moveToOther(SESSION, "file:notes/a.md");
+    expect(bench().groups.every((group) => group.preview === undefined)).toBe(true);
+
+    store().preview(SESSION, file("b.md"));
+    expect(bench().groups[1].preview).toBe("file:b.md");
+    store().close(SESSION, "file:b.md");
+    expect(bench().groups[1].preview).toBeUndefined();
+  });
+  it("pins a tab after the other pinned ones and unpins it to the first regular place", () => {
+    store().add(SESSION, file("a.md"));
+    store().add(SESSION, file("b.md"));
+    store().add(SESSION, file("c.md"));
+    store().setPinned(SESSION, "file:c.md", true);
+    store().setPinned(SESSION, "file:b.md", true);
+    expect(keys(0)).toEqual(["chat", "file:c.md", "file:b.md", "file:a.md"]);
+    expect(bench().groups[0].pinned).toEqual(["file:c.md", "file:b.md"]);
+
+    store().setPinned(SESSION, "file:c.md", false);
+    expect(keys(0)).toEqual(["chat", "file:b.md", "file:c.md", "file:a.md"]);
+    expect(bench().groups[0].pinned).toEqual(["file:b.md"]);
+  });
+
+  it("keeps a pinned tab out of the temporary tab's way, and pins a temporary one for good", () => {
+    store().preview(SESSION, file("a.md"));
+    store().setPinned(SESSION, "file:a.md", true);
+    expect(bench().groups[0].preview).toBeUndefined();
+    store().preview(SESSION, file("b.md"));
+    store().preview(SESSION, file("c.md"));
+    expect(keys(0)).toEqual(["chat", "file:a.md", "file:c.md"]);
+    expect(bench().groups[0].pinned).toEqual(["file:a.md"]);
+  });
+
+  it("keeps a tab pinned when it moves, is renamed, and forgets it when it closes", () => {
+    store().add(SESSION, file("docs/a.md"));
+    store().setPinned(SESSION, "file:docs/a.md", true);
+    store().renameFile(WORKSPACE, "docs", "notes");
+    expect(bench().groups[0].pinned).toEqual(["file:notes/a.md"]);
+
+    store().add(SESSION, file("b.md"));
+    store().moveToOther(SESSION, "file:b.md");
+    store().moveToOther(SESSION, "file:notes/a.md");
+    expect(keys(1)).toEqual(["file:notes/a.md", "file:b.md"]);
+    expect(bench().groups[1].pinned).toEqual(["file:notes/a.md"]);
+
+    store().close(SESSION, "file:notes/a.md");
+    expect(bench().groups[1].pinned).toEqual([]);
+  });
 });

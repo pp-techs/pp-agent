@@ -24,6 +24,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import {
   AppWindowIcon,
   ChevronRightIcon,
+  CopyIcon,
   EyeIcon,
   ExternalLinkIcon,
   FileCodeIcon,
@@ -31,6 +32,7 @@ import {
   FolderPlusIcon,
   PaperclipIcon,
   PencilIcon,
+  PinIcon,
   RefreshCwIcon,
   SearchIcon,
   SquareArrowOutUpRightIcon,
@@ -53,9 +55,11 @@ import { queryKeys } from "@/lib/queries";
 import { useChatStore } from "@/stores/chat-store";
 import { useComposerStore } from "@/stores/composer-store";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePointMenu } from "@/hooks/use-point-menu";
 import { useWorkspaceWatch } from "@/hooks/use-panel-state";
 import { isWebApp } from "@/lib/bridge";
-import { openFile } from "@/lib/workbench-actions";
+import { copyPath, openFile, pinFile, previewFile } from "@/lib/workbench-actions";
+import { absolutePath } from "@/lib/workspace-path";
 import { NO_FOLDERS, useFileTreeStore } from "@/stores/file-tree-store";
 
 /**
@@ -246,7 +250,12 @@ interface RowActions {
   bridge: DesktopBridge;
   root: string;
   onToggle: (path: string) => void;
+  /** A single click: the file shows in the main area's temporary tab. */
+  onPreview: (path: string) => void;
+  /** A double click: the file opens in a tab of its own. */
   onOpen: (path: string) => void;
+  /** The file opens as a pinned tab. */
+  onPin: (path: string) => void;
   onStartCreate: (dir: string, entry: "file" | "folder") => void;
   onStartRename: (path: string) => void;
   onRemove: (path: string) => void;
@@ -310,29 +319,6 @@ function NameInput({
   );
 }
 
-/**
- * A menu opened at the point of a right click. It mounts on the first right click, not for each of
- * up to thousands of rows, and then stays so it can animate closed.
- */
-function usePointMenu() {
-  // Where the right click happened; the menu is open while it is set.
-  const [point, setPoint] = React.useState<{ x: number; y: number } | null>(null);
-  const [mounted, setMounted] = React.useState(false);
-  const anchor = React.useMemo(
-    () =>
-      point
-        ? { getBoundingClientRect: () => DOMRect.fromRect({ x: point.x, y: point.y }) }
-        : undefined,
-    [point],
-  );
-  const open = React.useCallback((x: number, y: number) => {
-    setMounted(true);
-    setPoint({ x, y });
-  }, []);
-  const close = React.useCallback(() => setPoint(null), []);
-  return { point, mounted, anchor, open, close };
-}
-
 /** One file or folder of the tree; right click opens its menu. */
 const EntryRow = React.memo(function EntryRow({
   entry,
@@ -353,9 +339,7 @@ const EntryRow = React.memo(function EntryRow({
       onContextMenu={(event) => {
         // The panel's own menu is for what no row claims.
         event.stopPropagation();
-        if (!isWebApp) event.preventDefault();
-        // The computer's files can only be changed on the computer.
-        if (isWebApp) return;
+        event.preventDefault();
         menu.open(event.clientX, event.clientY);
       }}
     >
@@ -367,8 +351,11 @@ const EntryRow = React.memo(function EntryRow({
         title={entry.path}
         aria-expanded={entry.kind === "folder" ? isOpen : undefined}
         onClick={() =>
-          entry.kind === "folder" ? actions.onToggle(entry.path) : actions.onOpen(entry.path)
+          entry.kind === "folder" ? actions.onToggle(entry.path) : actions.onPreview(entry.path)
         }
+        onDoubleClick={() => {
+          if (entry.kind === "file") actions.onOpen(entry.path);
+        }}
         onKeyDown={(event) => {
           if (isWebApp) return;
           if (event.key === "F2") actions.onStartRename(entry.path);
@@ -393,7 +380,27 @@ const EntryRow = React.memo(function EntryRow({
             className="w-48"
             finalFocus={false}
           >
-            {entry.kind === "folder" && (
+            {entry.kind === "file" && (
+              <DropdownMenuItem onClick={() => actions.onPin(entry.path)}>
+                <PinIcon />
+                {t("panel.files.openPinned")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              onClick={() =>
+                copyPath(absolutePath(actions.root, entry.path), t("panel.files.pathCopied"))
+              }
+            >
+              <CopyIcon />
+              {t("panel.files.copyPath")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => copyPath(entry.path, t("panel.files.pathCopied"))}>
+              <CopyIcon />
+              {t("panel.files.copyRelativePath")}
+            </DropdownMenuItem>
+            {/* The computer's files can only be changed on the computer. */}
+            {!isWebApp && <DropdownMenuSeparator />}
+            {!isWebApp && entry.kind === "folder" && (
               <>
                 <DropdownMenuItem onClick={() => actions.onStartCreate(entry.path, "file")}>
                   <FilePlusIcon />
@@ -406,25 +413,32 @@ const EntryRow = React.memo(function EntryRow({
                 <DropdownMenuSeparator />
               </>
             )}
-            {entry.kind === "file" && (
+            {!isWebApp && entry.kind === "file" && (
               <>
                 <OpenWithItems bridge={actions.bridge} root={actions.root} path={entry.path} />
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem onClick={() => actions.onStartRename(entry.path)}>
-              <PencilIcon />
-              {t("panel.files.rename")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => actions.onReveal(entry.path)}>
-              <SquareArrowOutUpRightIcon />
-              {t("panel.files.reveal")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => actions.onRemove(entry.path)}>
-              <Trash2Icon />
-              {t("panel.files.moveToTrash")}
-            </DropdownMenuItem>
+            {!isWebApp && (
+              <>
+                <DropdownMenuItem onClick={() => actions.onStartRename(entry.path)}>
+                  <PencilIcon />
+                  {t("panel.files.rename")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.onReveal(entry.path)}>
+                  <SquareArrowOutUpRightIcon />
+                  {t("panel.files.reveal")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => actions.onRemove(entry.path)}
+                >
+                  <Trash2Icon />
+                  {t("panel.files.moveToTrash")}
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -546,7 +560,8 @@ function SearchResults({
         type="button"
         title={entry.path}
         className="flex h-7 w-full items-center gap-1.5 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
-        onClick={() => openFile(root, entry.path)}
+        onClick={() => previewFile(root, entry.path)}
+        onDoubleClick={() => openFile(root, entry.path)}
       >
         <FileTypeIcon kind="file" name={entry.name} />
         <span className="shrink-0">{entry.name}</span>
@@ -574,7 +589,9 @@ function FolderTree({ bridge, root }: { bridge: DesktopBridge; root: string }) {
       bridge,
       root,
       onToggle: (path) => toggleFolder(root, path),
+      onPreview: (path) => previewFile(root, path),
       onOpen: (path) => openFile(root, path),
+      onPin: (path) => pinFile(root, path),
       onStartCreate: (dir, entry) => {
         // The new row appears inside the folder, so it has to be open.
         const open = useFileTreeStore.getState().expanded[root]?.includes(dir) ?? false;

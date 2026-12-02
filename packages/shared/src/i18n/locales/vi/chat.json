@@ -636,7 +636,11 @@
       "newFolder": "Thư mục mới",
       "rename": "Đổi tên",
       "moveToTrash": "Chuyển vào thùng rác",
-      "name": "Tên"
+      "name": "Tên",
+      "openPinned": "Mở và ghim",
+      "copyPath": "Sao chép đường dẫn",
+      "copyRelativePath": "Sao chép đường dẫn tương đối",
+      "pathCopied": "Đã sao chép đường dẫn."
     },
     "browser": {
       "newTab": "Tab mới",
@@ -674,7 +678,12 @@
     "splitRight": "Chia đôi: chuyển tab này sang nhóm thứ hai",
     "moveRight": "Chuyển tab này sang nhóm bên phải",
     "moveLeft": "Chuyển tab này sang nhóm bên trái",
-    "resize": "Đổi kích thước các nhóm"
+    "resize": "Đổi kích thước các nhóm",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "unpinTab": "Bỏ ghim {{name}}",
+    "keepOpen": "Giữ mở",
+    "close": "Đóng"
   },
   "research": {
     "pause": "Tạm dừng nghiên cứu",
