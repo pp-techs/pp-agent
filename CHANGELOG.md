@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.40.1] — 2026-12-02
+
+Scheduled tasks are more dependable. A reminder or report the agent sets up from Telegram or Zalo now answers in that chat by default, instead of staying in a conversation on the computer. Pressing **Run now** on a one-time task before its time no longer cancels the scheduled run, and a task switched off while it waits its turn no longer runs. A task set to continue one conversation no longer splits it when that conversation is open. If the app closes in the middle of a run, the run is tried once more and then shown as failed, rather than starting again at every launch; a run whose result cannot be saved is not repeated every minute. A message a chat app could not take is sent again within minutes, without restarting the app.
+
 ## [0.40.0] — 2026-12-02
 
 Tabs in the main area can be pinned, as in VS Code: right-click a tab and choose Pin. A pinned tab moves to the front of its row and shows a pin in place of the close button (click it to unpin); Cmd+W / Ctrl+W and a middle click leave it open, and a file opened with a single click never takes its place. The right-click menu of a file tab also copies its path or its path in the workspace, shows it in its folder, keeps a temporary tab open and closes the tab. In the file tree, right-click a file to open it pinned, or any file or folder to copy its path or relative path (also in the web app).
