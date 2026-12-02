@@ -1,9 +1,9 @@
 import * as React from "react";
 import { DEFAULT_BROWSER_PROFILE_ID, type DesktopBridge } from "@workspace/shared";
 
-import { closeMainTab, currentSession, newBrowserTab } from "@/lib/workbench-actions";
+import { closeMainTab, currentSession, keepFrontTab, newBrowserTab } from "@/lib/workbench-actions";
 import { usePanelStore } from "@/stores/panel-store";
-import { tabKey, useWorkbenchStore } from "@/stores/workbench-store";
+import { isPinned, tabKey, useWorkbenchStore } from "@/stores/workbench-store";
 
 /** macOS uses Cmd; elsewhere Ctrl. Ctrl+J stays with the terminal on macOS (it is a newline). */
 export const IS_MAC = navigator.userAgent.includes("Mac");
@@ -15,7 +15,7 @@ function openNewTab(bridge: DesktopBridge) {
 
 /**
  * Cmd+J / Ctrl+J opens and closes the side panel (the file tree); Cmd+T / Ctrl+T opens a new
- * browser tab. A browser page in the main area has the keyboard to itself, so main reports the
+ * browser tab; Cmd+S / Ctrl+S keeps a temporary file tab. A browser page in the main area has the keyboard to itself, so main reports the
  * shortcuts pressed there.
  */
 export function usePanelShortcut(bridge: DesktopBridge) {
@@ -36,6 +36,11 @@ export function usePanelShortcut(bridge: DesktopBridge) {
         event.preventDefault();
         event.stopPropagation();
         openNewTab(bridge);
+      } else if (key === "s") {
+        // With a file tab in front, the key is the main area's (and not the web page's "Save as").
+        if (!keepFrontTab()) return;
+        event.preventDefault();
+        event.stopPropagation();
       }
     }
     // Capture, so the terminal does not see the key first.
@@ -51,9 +56,9 @@ export function usePanelShortcut(bridge: DesktopBridge) {
 }
 
 /**
- * Cmd+W / Ctrl+W closes the tab in front in the main area's focused group. Main hands the key over
- * (so the default menu does not close the window first); with no such tab showing (the chat is in
- * front), the window closes.
+ * Cmd+W / Ctrl+W closes the tab in front in the main area's focused group, unless it is pinned. Main
+ * hands the key over (so the default menu does not close the window first); with no such tab
+ * showing (the chat is in front), the window closes.
  */
 export function useCloseTabShortcut(bridge: DesktopBridge) {
   React.useEffect(
@@ -78,8 +83,9 @@ export function useCloseTabShortcut(bridge: DesktopBridge) {
         const bench = useWorkbenchStore.getState().bySession[scope];
         const group = bench?.groups[bench.focused];
         const front = group?.tabs.find((tab) => tabKey(tab) === group.active);
-        if (front && front.kind !== "chat") closeMainTab(bridge, scope, front);
-        else void bridge.shell.closeWindow();
+        if (!front || front.kind === "chat") void bridge.shell.closeWindow();
+        // A pinned tab stays: it closes only from its menu, as in VS Code.
+        else if (!(bench && isPinned(bench, tabKey(front)))) closeMainTab(bridge, scope, front);
       }),
     [bridge],
   );

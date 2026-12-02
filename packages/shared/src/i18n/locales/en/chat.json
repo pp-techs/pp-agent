@@ -644,7 +644,11 @@
       "newFolder": "New folder",
       "rename": "Rename",
       "moveToTrash": "Move to trash",
-      "name": "Name"
+      "name": "Name",
+      "openPinned": "Open pinned",
+      "copyPath": "Copy path",
+      "copyRelativePath": "Copy relative path",
+      "pathCopied": "Path copied."
     },
     "browser": {
       "newTab": "New tab",
@@ -682,7 +686,12 @@
     "splitRight": "Split: move this tab to a second group",
     "moveRight": "Move this tab to the right group",
     "moveLeft": "Move this tab to the left group",
-    "resize": "Resize groups"
+    "resize": "Resize groups",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "unpinTab": "Unpin {{name}}",
+    "keepOpen": "Keep open",
+    "close": "Close"
   },
   "research": {
     "pause": "Pause the research",

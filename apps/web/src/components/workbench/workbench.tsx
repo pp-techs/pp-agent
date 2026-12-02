@@ -10,19 +10,27 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import {
   Columns2Icon,
+  CopyIcon,
+  FileCheckIcon,
   FolderTreeIcon,
   GlobeIcon,
   MessageSquareIcon,
   NetworkIcon,
+  PinIcon,
+  PinOffIcon,
   PlusIcon,
+  SquareArrowOutUpRightIcon,
   SquareTerminalIcon,
+  XIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { FileTypeIcon } from "@/components/panel/file-icon";
@@ -39,10 +47,12 @@ import { tabLabel } from "@/lib/browser-tabs";
 import {
   closeMainTab,
   closingTabs,
+  copyPath,
   newBrowserTab,
   newTerminal,
   openRunTab,
 } from "@/lib/workbench-actions";
+import { absolutePath } from "@/lib/workspace-path";
 import { useChatStore } from "@/stores/chat-store";
 import { usePanelStore } from "@/stores/panel-store";
 import {
@@ -146,6 +156,8 @@ function GroupStrip({
   const group = bench.groups[index];
   const activate = useWorkbenchStore((state) => state.activate);
   const moveToOther = useWorkbenchStore((state) => state.moveToOther);
+  const keep = useWorkbenchStore((state) => state.keep);
+  const setPinned = useWorkbenchStore((state) => state.setPinned);
 
   function describe(tab: CenterTab): { icon: React.ReactNode; label: string; title?: string } {
     switch (tab.kind) {
@@ -180,6 +192,58 @@ function GroupStrip({
     }
   }
 
+  /** The right-click menu of a tab: keep, pin, the paths of a file, close. */
+  function tabMenu(tab: CenterTab, key: string, pinned: boolean): React.ReactNode {
+    return (
+      <>
+        {group.preview === key && (
+          <DropdownMenuItem onClick={() => keep(scope, key)}>
+            <FileCheckIcon />
+            {t("workbench.keepOpen")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={() => setPinned(scope, key, !pinned)}>
+          {pinned ? <PinOffIcon /> : <PinIcon />}
+          {pinned ? t("workbench.unpin") : t("workbench.pin")}
+        </DropdownMenuItem>
+        {tab.kind === "file" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() =>
+                copyPath(absolutePath(tab.root, tab.path), t("panel.files.pathCopied"))
+              }
+            >
+              <CopyIcon />
+              {t("panel.files.copyPath")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => copyPath(tab.path, t("panel.files.pathCopied"))}>
+              <CopyIcon />
+              {t("panel.files.copyRelativePath")}
+            </DropdownMenuItem>
+            {!isWebApp && (
+              <DropdownMenuItem
+                onClick={() =>
+                  bridge.workspace
+                    .reveal(tab.root, tab.path)
+                    .catch((error: Error) => toast.error(error.message))
+                }
+              >
+                <SquareArrowOutUpRightIcon />
+                {t("panel.files.reveal")}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => closeMainTab(bridge, scope, tab)}>
+          <XIcon />
+          {t("workbench.close")}
+        </DropdownMenuItem>
+      </>
+    );
+  }
+
   const pinnedTab = group.tabs.find((tab) => tab.kind === "chat");
   const movable = group.active !== "chat";
   const splitLabel =
@@ -210,6 +274,7 @@ function GroupStrip({
           .map((tab) => {
             const key = tabKey(tab);
             const { icon, label, title } = describe(tab);
+            const pinned = group.pinned?.includes(key) ?? false;
             return (
               <PanelTab
                 key={key}
@@ -217,8 +282,14 @@ function GroupStrip({
                 icon={icon}
                 label={label}
                 title={title}
+                temporary={group.preview === key}
+                pinned={pinned}
+                unpinLabel={t("workbench.unpinTab", { name: label })}
+                menu={tabMenu(tab, key, pinned)}
                 closeLabel={t("workbench.closeTab", { name: label })}
                 onSelect={() => activate(scope, index, key)}
+                onKeep={() => keep(scope, key)}
+                onUnpin={() => setPinned(scope, key, false)}
                 onClose={() => closeMainTab(bridge, scope, tab)}
               />
             );

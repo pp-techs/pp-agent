@@ -1,4 +1,5 @@
 import type { DesktopBridge } from "@workspace/shared";
+import { copyText } from "@workspace/ui/lib/clipboard";
 import { toast } from "sonner";
 
 import { focusAddressOnShow } from "@/lib/browser-tabs";
@@ -18,6 +19,44 @@ export function currentSession(): string {
 /** Opens a workspace file as a tab of the open conversation's main area, or shows its tab if it is there. */
 export function openFile(root: string, path: string): void {
   useWorkbenchStore.getState().add(currentSession(), { kind: "file", root, path });
+}
+
+/**
+ * Opens a workspace file as the temporary tab of the open conversation's main area (a single click
+ * in the file tree): it replaces the previous temporary tab until it is kept, as in VS Code.
+ */
+export function previewFile(root: string, path: string): void {
+  useWorkbenchStore.getState().preview(currentSession(), { kind: "file", root, path });
+}
+
+/**
+ * Cmd+S / Ctrl+S: keeps the temporary tab in front of the focused group. File tabs show the file
+ * as it is on disk, so there is nothing to write; saving only pins the tab, as in VS Code. Returns
+ * whether a file tab is in front (the key is then the main area's).
+ */
+export function keepFrontTab(): boolean {
+  const session = currentSession();
+  const store = useWorkbenchStore.getState();
+  const bench = store.bySession[session];
+  const group = bench?.groups[bench.focused];
+  const front = group?.tabs.find((tab) => tabKey(tab) === group.active);
+  if (!group || front?.kind !== "file") return false;
+  store.keep(session, group.active);
+  return true;
+}
+
+/** Opens a workspace file as a pinned tab of the open conversation's main area, or pins its tab. */
+export function pinFile(root: string, path: string): void {
+  const session = currentSession();
+  const store = useWorkbenchStore.getState();
+  const tab: CenterTab = { kind: "file", root, path };
+  store.add(session, tab);
+  store.setPinned(session, tabKey(tab), true);
+}
+
+/** Copies a path to the clipboard and says so. */
+export function copyPath(path: string, copied: string): void {
+  copyText(path).then(() => toast.success(copied), showError);
 }
 
 /** Shows the Run tab of the open conversation's main area (its runs as a graph and a timeline). */
