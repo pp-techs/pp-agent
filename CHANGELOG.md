@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.40.0] — 2026-12-02
+
+Tabs in the main area can be pinned, as in VS Code: right-click a tab and choose Pin. A pinned tab moves to the front of its row and shows a pin in place of the close button (click it to unpin); Cmd+W / Ctrl+W and a middle click leave it open, and a file opened with a single click never takes its place. The right-click menu of a file tab also copies its path or its path in the workspace, shows it in its folder, keeps a temporary tab open and closes the tab. In the file tree, right-click a file to open it pinned, or any file or folder to copy its path or relative path (also in the web app).
+
+A file opened from the file tree with a single click opens in a temporary tab, its name in italics, as in VS Code: the next file you click takes its place instead of piling up tabs. Cmd+S / Ctrl+S, a double click on the tab, or a double click on the file in the tree keeps it as a regular tab.
+
 ## [0.39.0] — 2026-11-30
 
 Narrower, centered chat outline marks; the YOLO switch sits beside the attach button with a shield icon, and the model menu is more compact; the composer shows only the model name, with the provider detail left to the picker.
