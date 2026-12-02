@@ -5226,32 +5226,65 @@ export class AgentHost {
       stopReason: "stop",
       timestamp: Date.now(),
     };
-    const conversation = this.conversations().find((entry) => entry.session.sessionFile === file);
-    const chat = [...this.chats.values()].find((entry) => entry.session.sessionFile === file);
-    const live = conversation?.session ?? chat?.session;
-    // In the middle of a turn the message would land between a tool call and its result, so it
-    // waits for the answer to end; one that goes on and on does not hold the task queue.
+    const append = (): void => {
+      // Looked up when it is written: the conversation may have been closed while this waited.
+      const conversation = this.conversations().find((entry) => entry.session.sessionFile === file);
+      const chat = [...this.chats.values()].find((entry) => entry.session.sessionFile === file);
+      if (conversation) {
+        conversation.session.sessionManager.appendMessage(assistantMessage);
+        conversation.transcript.load(branchEntries(conversation.session.sessionManager));
+        if (conversation === this.open) emit({ type: "snapshot", snapshot: this.snapshot() });
+      } else if (chat) {
+        chat.session.sessionManager.appendMessage(assistantMessage);
+      } else {
+        SessionManager.open(file, paths.sessionDir).appendMessage(assistantMessage);
+      }
+      emit({ type: "sessions_changed" });
+    };
+    const send = (): Promise<string> => {
+      const chatKey =
+        this.chatOfSession(file) ?? (origin && this.channelFor(origin) ? origin : null);
+      return chatKey
+        ? this.pushToChat(chatKey, taskName, text, taskId)
+        : Promise.resolve("session");
+    };
+    const live = (
+      this.conversations().find((entry) => entry.session.sessionFile === file) ??
+      [...this.chats.values()].find((entry) => entry.session.sessionFile === file)
+    )?.session;
+    // In the middle of a turn the message would land between a tool call and its result (an
+    // approval can be waiting there), so it is written only once the answer has ended. A turn
+    // that goes on and on does not hold the task queue: the result is then written whenever it
+    // ends, and the run is recorded as `session`.
     if (live?.isStreaming) {
-      const waited = Promise.withResolvers<void>();
-      const timer = setTimeout(waited.resolve, COMMIT_IDLE_WAIT_MS);
+      const idle = live.waitForIdle().then(
+        () => true,
+        () => true,
+      );
+      const waited = Promise.withResolvers<boolean>();
+      const timer = setTimeout(() => waited.resolve(false), COMMIT_IDLE_WAIT_MS);
+      let ended: boolean;
       try {
-        await Promise.race([live.waitForIdle().catch(() => undefined), waited.promise]);
+        ended = await Promise.race([idle, waited.promise]);
       } finally {
         clearTimeout(timer);
       }
+      if (!ended) {
+        void idle.then(() => {
+          if (this.disposed) return;
+          try {
+            append();
+          } catch (error) {
+            console.error(error);
+            return;
+          }
+          void send();
+        });
+        return "session";
+      }
     }
-    if (conversation) {
-      conversation.session.sessionManager.appendMessage(assistantMessage);
-      conversation.transcript.load(branchEntries(conversation.session.sessionManager));
-      if (conversation === this.open) emit({ type: "snapshot", snapshot: this.snapshot() });
-    } else if (chat) {
-      chat.session.sessionManager.appendMessage(assistantMessage);
-    } else {
-      SessionManager.open(file, paths.sessionDir).appendMessage(assistantMessage);
-    }
-    emit({ type: "sessions_changed" });
-    const chatKey = this.chatOfSession(file) ?? (origin && this.channelFor(origin) ? origin : null);
-    return chatKey ? this.pushToChat(chatKey, taskName, text, taskId) : "session";
+    append();
+    return send();
   }
 
   /**

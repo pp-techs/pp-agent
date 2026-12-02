@@ -242,7 +242,7 @@ export class Scheduler {
    * (settings.json cannot be written) the slot still looks due, and without this the task would
    * run again at every tick.
    */
-  private readonly started = new Map<string, number>();
+  private readonly started = new Map<string, { dueAt: number; schedule: string }>();
   private current: string | null = null;
   private stopped = false;
   private pumping = false;
@@ -286,8 +286,15 @@ export class Scheduler {
   }
 
   /** A run was already started for this slot, so it is not started again. */
-  private alreadyStarted(id: string, dueAt: number): boolean {
-    return (this.started.get(id) ?? Number.NEGATIVE_INFINITY) >= dueAt;
+  private alreadyStarted(task: ScheduledTask, dueAt: number): boolean {
+    const record = this.started.get(task.id);
+    // A record belongs to the schedule it was made for: after an edit, a slot that is earlier
+    // than the old one is a new slot and must run.
+    return (
+      record !== undefined &&
+      record.schedule === JSON.stringify(task.schedule) &&
+      record.dueAt >= dueAt
+    );
   }
 
   private tick(): void {
@@ -300,7 +307,7 @@ export class Scheduler {
       if (this.state(task.id) !== "idle") continue;
       const decision = decide(schedulableOf(task), now);
       if (decision.action === "run") {
-        if (!this.alreadyStarted(task.id, decision.dueAt)) this.enqueue(task.id, false);
+        if (!this.alreadyStarted(task, decision.dueAt)) this.enqueue(task.id, false);
       } else if (decision.action === "skip") this.host.rearm(task.id, now);
     }
     this.arm();
@@ -320,7 +327,7 @@ export class Scheduler {
       if (next <= now) {
         // A one-shot that is due but not to be started again: look later instead of every second.
         const due = lastDue(schedulable, now);
-        if (due !== null && this.alreadyStarted(task.id, due)) next = now + MAX_TIMER_MS;
+        if (due !== null && this.alreadyStarted(task, due)) next = now + MAX_TIMER_MS;
       }
       if (wakeAt === null || next < wakeAt) wakeAt = next;
     }
@@ -342,11 +349,11 @@ export class Scheduler {
         if (!manual) {
           // Switched off, rescheduled or run by hand while it waited: the slot no longer stands.
           const decision = decide(schedulableOf(task), this.host.now());
-          if (decision.action !== "run" || this.alreadyStarted(id, decision.dueAt)) {
+          if (decision.action !== "run" || this.alreadyStarted(task, decision.dueAt)) {
             this.host.changed();
             continue;
           }
-          this.started.set(id, decision.dueAt);
+          this.started.set(id, { dueAt: decision.dueAt, schedule: JSON.stringify(task.schedule) });
         }
         this.current = id;
         this.host.changed();

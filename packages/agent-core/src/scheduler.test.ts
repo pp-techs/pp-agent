@@ -431,6 +431,31 @@ describe("Scheduler queue", () => {
     scheduler.stop();
   });
 
+  test("a one-shot moved to an earlier time after it ran still runs at the new time", async () => {
+    const { scheduler, tasks, log, gates, advance } = setup();
+    const entry = tasks.find((candidate) => candidate.id === "a");
+    if (!entry) throw new Error("missing task");
+    const first = at(2026, 3, 4, 9, 0);
+    entry.schedule = { kind: "once" as never, at: first } as never;
+    entry.armedAt = first - HOUR;
+    tasks.splice(1);
+    scheduler.start();
+    expect(log).toEqual(["start a"]);
+    gates.shift()?.();
+    await flush();
+    // Edited two minutes later to 08:59: `saveScheduledTask` clears `lastRun`, the slot is a new one.
+    advance(2 * MINUTE);
+    entry.schedule = { kind: "once" as never, at: first - MINUTE } as never;
+    entry.armedAt = first + 2 * MINUTE;
+    entry.lastRun = null;
+    scheduler.refresh();
+    expect(log.at(-1)).toBe("start a");
+    expect(log.filter((line) => line === "start a")).toHaveLength(2);
+    gates.shift()?.();
+    await flush();
+    scheduler.stop();
+  });
+
   test("start skips tasks overdue by more than a day", () => {
     // Wednesdays at 09:00; the app starts on the Saturday after the last slot.
     const { scheduler, log, advance } = setup("0 9 * * 3");
