@@ -164,6 +164,21 @@ describe("one-shot schedules", () => {
     expect(lastDue(completed, slot + 2 * MINUTE)).toBeNull();
     expect(decide(completed, slot + 2 * MINUTE)).toEqual({ action: "wait" });
   });
+
+  test("a run started by hand before the slot leaves the scheduled run to come", () => {
+    const tried = task({ kind: "once", at: slot }, slot - 3 * HOUR, {
+      lastRunEnd: slot - 2 * HOUR,
+    });
+    expect(nextRun(tried, slot - HOUR)).toBe(slot);
+    expect(decide(tried, slot - HOUR)).toEqual({ action: "wait" });
+    expect(decide(tried, slot)).toEqual({ action: "run", dueAt: slot });
+  });
+
+  test("a run by hand that ends after the slot covers it", () => {
+    const spanning = task({ kind: "once", at: slot }, slot - HOUR, { lastRunEnd: slot + MINUTE });
+    expect(nextRun(spanning, slot + 2 * MINUTE)).toBeNull();
+    expect(decide(spanning, slot + 2 * MINUTE)).toEqual({ action: "wait" });
+  });
 });
 
 describe("lastDue / decide (catch-up)", () => {
@@ -322,6 +337,7 @@ describe("Scheduler queue", () => {
     });
     return {
       scheduler,
+      tasks,
       log,
       gates,
       advance: (ms: number) => {
@@ -364,6 +380,79 @@ describe("Scheduler queue", () => {
     gates.shift()?.();
     await flush();
     expect(log).toEqual(["start a", "end a", "start b", "end b"]);
+    scheduler.stop();
+  });
+
+  test("a task switched off while it waits in the queue does not run", async () => {
+    const { scheduler, tasks, log, gates, advance } = setup();
+    advance(2 * HOUR);
+    scheduler.start();
+    expect(scheduler.state("b")).toBe("queued");
+    const waiting = tasks.find((entry) => entry.id === "b");
+    if (waiting) waiting.enabled = false;
+    gates.shift()?.();
+    await flush();
+    expect(log).toEqual(["start a", "end a"]);
+    expect(scheduler.state("b")).toBe("idle");
+    scheduler.stop();
+  });
+
+  test("Run now still runs a task that is switched off", async () => {
+    const { scheduler, tasks, log, gates } = setup();
+    for (const entry of tasks) entry.enabled = false;
+    expect(scheduler.runNow("a")).toBe(true);
+    expect(log).toEqual(["start a"]);
+    gates.shift()?.();
+    await flush();
+    scheduler.stop();
+  });
+
+  test("a run whose outcome was never recorded is not started again for the same slot", async () => {
+    // The host records `lastRun` when a run ends; here it never does, as when settings.json
+    // cannot be written.
+    const { scheduler, log, gates, advance } = setup("0 * * * *");
+    advance(HOUR);
+    scheduler.start();
+    gates.shift()?.();
+    await flush();
+    gates.shift()?.();
+    await flush();
+    expect(log).toEqual(["start a", "end a", "start b", "end b"]);
+    for (let minute = 0; minute < 5; minute += 1) {
+      advance(MINUTE);
+      scheduler.refresh();
+      await flush();
+    }
+    expect(log).toHaveLength(4);
+    // The next slot is a new one.
+    advance(HOUR);
+    scheduler.refresh();
+    expect(log.at(-1)).toBe("start a");
+    scheduler.stop();
+  });
+
+  test("a one-shot moved to an earlier time after it ran still runs at the new time", async () => {
+    const { scheduler, tasks, log, gates, advance } = setup();
+    const entry = tasks.find((candidate) => candidate.id === "a");
+    if (!entry) throw new Error("missing task");
+    const first = at(2026, 3, 4, 9, 0);
+    entry.schedule = { kind: "once" as never, at: first } as never;
+    entry.armedAt = first - HOUR;
+    tasks.splice(1);
+    scheduler.start();
+    expect(log).toEqual(["start a"]);
+    gates.shift()?.();
+    await flush();
+    // Edited two minutes later to 08:59: `saveScheduledTask` clears `lastRun`, the slot is a new one.
+    advance(2 * MINUTE);
+    entry.schedule = { kind: "once" as never, at: first - MINUTE } as never;
+    entry.armedAt = first + 2 * MINUTE;
+    entry.lastRun = null;
+    scheduler.refresh();
+    expect(log.at(-1)).toBe("start a");
+    expect(log.filter((line) => line === "start a")).toHaveLength(2);
+    gates.shift()?.();
+    await flush();
     scheduler.stop();
   });
 

@@ -145,13 +145,22 @@ describe("prompt section", () => {
   test("handles no chat, no saved session and no tool", () => {
     const text = sessionContextSection({
       ...base,
+      kind: "window",
+      surface: "in the desktop window",
       sessionId: null,
       home: null,
       sessionsTool: false,
     });
     expect(text).not.toContain("session id");
     expect(text).toContain("no chat channel paired");
+    expect(text).not.toContain("sends its result to this chat");
     expect(text).not.toContain("sessions tool");
+  });
+
+  test("a chat is told where its scheduled tasks answer, and never that no chat is paired", () => {
+    const text = sessionContextSection({ ...base, home: null });
+    expect(text).toContain("sends its result to this chat");
+    expect(text).not.toContain("no chat channel paired");
   });
 });
 

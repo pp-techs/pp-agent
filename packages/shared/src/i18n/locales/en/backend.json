@@ -308,6 +308,7 @@
       "timedOut": "The run took too long and was stopped.",
       "runFailed": "The run failed.",
       "stopped": "The run was stopped.",
+      "interrupted": "The app closed while this was running, so the run did not finish.",
       "noAnswer": "The agent did not answer."
     }
   },

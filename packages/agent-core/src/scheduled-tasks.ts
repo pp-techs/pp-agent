@@ -9,6 +9,7 @@ import {
   type SaveScheduledTaskInput,
   type ScheduleDelivery,
   type ScheduleTarget,
+  type PendingTaskRun,
   type ScheduledTask,
   type TaskRun,
 } from "@workspace/shared";
@@ -51,6 +52,19 @@ function readRun(raw: unknown): TaskRun | null {
   };
 }
 
+function readPendingRun(raw: unknown): { pendingRun?: PendingTaskRun } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const { startedAt, attempt } = raw as Partial<Record<keyof PendingTaskRun, unknown>>;
+  if (typeof startedAt !== "number" || !Number.isFinite(startedAt)) return {};
+  return {
+    pendingRun: {
+      startedAt,
+      attempt:
+        typeof attempt === "number" && Number.isInteger(attempt) && attempt > 0 ? attempt : 1,
+    },
+  };
+}
+
 /**
  * Tasks read from settings.json. Entries that do not fit are dropped one by one; duplicate ids and
  * names (case-insensitively) keep the first; at most `SCHEDULE_LIMITS.maxTasks` are kept.
@@ -89,6 +103,7 @@ export function readScheduledTasks(raw: unknown): ScheduledTask[] {
       ...(typeof value.origin === "string" && value.origin ? { origin: value.origin } : {}),
       ...(value.deleteAfterRun === true ? { deleteAfterRun: true } : {}),
       ...(value.silentIfEmpty === true ? { silentIfEmpty: true } : {}),
+      ...readPendingRun(value.pendingRun),
     });
     if (tasks.length >= SCHEDULE_LIMITS.maxTasks) break;
   }
@@ -123,7 +138,7 @@ function scheduleError(problem: ScheduleProblem): string {
 export function validateTaskInput(
   input: SaveScheduledTaskInput,
   existing: readonly ScheduledTask[],
-): Omit<ScheduledTask, "id" | "armedAt" | "lastRun"> {
+): Omit<ScheduledTask, "id" | "armedAt" | "lastRun" | "pendingRun"> {
   const name = text(input.name);
   if (!name) throw new Error(t("scheduler.errors.nameRequired"));
   if (name.length > SCHEDULE_LIMITS.maxNameLength)

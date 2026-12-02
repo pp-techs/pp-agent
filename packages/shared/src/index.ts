@@ -1123,6 +1123,18 @@ export interface ScheduledTask {
   deleteAfterRun?: boolean;
   /** Deliver nothing when the run produces `[SILENT]`. */
   silentIfEmpty?: boolean;
+  /**
+   * A run in progress, written before it starts and removed with `lastRun`. Found at start, it
+   * means the app died during that run: the run is tried once more, then recorded as failed.
+   */
+  pendingRun?: PendingTaskRun;
+}
+
+export interface PendingTaskRun {
+  /** When the run started, epoch milliseconds. */
+  startedAt: number;
+  /** 1 for the first try. */
+  attempt: number;
 }
 
 export type ScheduledTaskState = "idle" | "queued" | "running";
@@ -1134,7 +1146,10 @@ export interface ScheduledTaskView extends ScheduledTask {
 }
 
 /** Omit `id` to create a task. */
-export type SaveScheduledTaskInput = Omit<ScheduledTask, "id" | "armedAt" | "lastRun"> & {
+export type SaveScheduledTaskInput = Omit<
+  ScheduledTask,
+  "id" | "armedAt" | "lastRun" | "pendingRun"
+> & {
   id?: string;
 };
 
