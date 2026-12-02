@@ -363,9 +363,18 @@ export function sessionContextSection(context: SessionContext): string {
     "## Where you are",
     `- Today is ${date} (time zone ${context.timeZone}). Call current_datetime for the exact time.`,
     `- This conversation is ${context.surface}${context.sessionId ? `, session id ${context.sessionId}` : ""}.`,
-    context.home
-      ? `- The user's own chat is ${context.home}.`
-      : "- The user has no chat channel paired.",
+    // A chat other people talk in is not told about the owner's own chat; it is a chat itself, so
+    // "no chat paired" would be wrong there.
+    ...(context.home
+      ? [`- The user's own chat is ${context.home}.`]
+      : context.kind === "chat"
+        ? []
+        : ["- The user has no chat channel paired."]),
+    ...(context.kind === "chat"
+      ? [
+          "- A scheduled task created here sends its result to this chat unless you choose another `deliver`.",
+        ]
+      : []),
     ...(context.sessionsTool
       ? [
           "- Use the sessions tool to search past conversations (action search), list them (action list), read or scroll around a message (action history), and see delivery chats (action peers). Ids come from its results; never invent one.",

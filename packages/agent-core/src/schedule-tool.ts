@@ -149,9 +149,11 @@ export function createScheduleTool(host: ScheduleHost) {
       "`target` decides where the run happens: `current` (reads the tail of this conversation and " +
       "writes its result here — best for reminders), `new` (fresh conversation every run), or " +
       "`session:<id>` (one named session reused across runs — best for recurring reports). " +
-      "`deliver` decides where the result goes: `session` (default, stays in the run's " +
-      "conversation), `home` (sends to the user's own chat), `peer:<key>` (sends to a specific " +
-      "chat from the peers list), or `none`. " +
+      "`deliver` decides where the result goes: `session` (stays in the run's conversation), " +
+      "`home` (sends to the user's own chat), `peer:<key>` (sends to a specific chat from the " +
+      "peers list), or `none`. Leave it out for the default: a task created in a chat (Telegram, " +
+      "Zalo) sends its result to that chat, one created in the desktop window keeps it in the " +
+      "run's conversation — so pass `home` there when the person wants to be told on their phone. " +
       "Write the prompt so it stands alone when target is `new`.",
     promptSnippet: "Create or manage a task that runs on a schedule",
     parameters: Type.Object({
@@ -180,7 +182,7 @@ export function createScheduleTool(host: ScheduleHost) {
       deliver: Type.Optional(
         Type.String({
           description:
-            'Where the result goes: "session" (default), "home" (user\'s own chat), "peer:<key>", or "none"',
+            'Where the result goes: "session", "home" (user\'s own chat), "peer:<key>", or "none"; omit for the default (this chat when created in a chat, else "session")',
         }),
       ),
       deleteAfterRun: Type.Optional(Type.Boolean()),

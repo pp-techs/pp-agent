@@ -451,3 +451,202 @@ test("stopping the answer drops the messages the agent had not read", async () =
   expect(state.queue).toEqual({ steering: [], followUp: [] });
   expect(texts(state)).not.toContain("hold-b");
 });
+
+const tasks = async () =>
+  (await host.handle({ type: "list_scheduled_tasks" })) as ScheduledTaskView[];
+const taskOf = async (id: string) => (await tasks()).find((task) => task.id === id);
+
+test("Run now before a one-shot's moment keeps the task and its scheduled run", async () => {
+  const at = Date.now() + 60 * 60_000;
+  model.release("hold-task");
+  const { id } = (await host.handle({
+    type: "save_scheduled_task",
+    task: {
+      name: "Reminder",
+      prompt: "hold-task",
+      agentId: DEFAULT_AGENT_ID,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+      schedule: { kind: "once", at },
+      enabled: true,
+      deleteAfterRun: true,
+    },
+  })) as ScheduledTaskView;
+
+  await host.handle({ type: "run_scheduled_task", id });
+  await until(async () => Boolean((await taskOf(id))?.lastRun));
+
+  const after = await taskOf(id);
+  expect(after?.lastRun?.status).toBe("completed");
+  expect(after?.nextRun).toBe(at);
+  expect(after?.pendingRun).toBeUndefined();
+});
+
+test("a run the app died in is tried once more when still due, then recorded as failed", async () => {
+  const internals = host as unknown as {
+    updateTask: (id: string, change: (task: ScheduledTaskView) => void) => boolean;
+    settleInterruptedRuns: () => void;
+  };
+  const save = async (name: string) =>
+    (
+      (await host.handle({
+        type: "save_scheduled_task",
+        task: {
+          name,
+          prompt: "hold-never",
+          agentId: DEFAULT_AGENT_ID,
+          workspaceId: DEFAULT_WORKSPACE_ID,
+          schedule: { kind: "cron", expr: "*/5 * * * *" },
+          enabled: false,
+        },
+      })) as ScheduledTaskView
+    ).id;
+  const startedAt = Date.now() - 60_000;
+  const [byHand, retry, givenUp] = [
+    await save("By hand"),
+    await save("Retry"),
+    await save("Given up"),
+  ];
+  // Not due: the run was started by hand, so nothing would start it again.
+  internals.updateTask(byHand, (task) => {
+    task.pendingRun = { startedAt, attempt: 1 };
+  });
+  // Due (armed an hour ago, never ran): one more try, then no more.
+  for (const [id, attempt] of [
+    [retry, 1],
+    [givenUp, 2],
+  ] as const)
+    internals.updateTask(id, (task) => {
+      task.enabled = true;
+      task.armedAt = Date.now() - 60 * 60_000;
+      task.pendingRun = { startedAt, attempt };
+    });
+
+  internals.settleInterruptedRuns();
+
+  for (const id of [byHand, givenUp]) {
+    const task = await taskOf(id);
+    expect(task?.pendingRun).toBeUndefined();
+    expect(task?.lastRun).toMatchObject({ at: startedAt, status: "failed" });
+    expect(task?.lastRun?.error).toContain("app closed");
+  }
+  expect((await taskOf(retry))?.pendingRun).toEqual({ startedAt, attempt: 1 });
+  expect((await taskOf(retry))?.lastRun).toBeNull();
+});
+
+test("a run for a conversation that is open works apart and adds its result there", async () => {
+  model.release("hold-open");
+  await host.handle({ type: "prompt", text: "hold-open", attachments: [] });
+  await until(async () => texts(await snapshot()).includes("reply hold-open"));
+  await until(async () => (await snapshot()).status === "idle");
+  const open = (await snapshot()).sessionPath as string;
+
+  model.release("hold-task");
+  const { id } = (await host.handle({
+    type: "save_scheduled_task",
+    task: {
+      name: "Report",
+      prompt: "hold-task",
+      agentId: DEFAULT_AGENT_ID,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+      schedule: { kind: "cron", expr: "0 9 * * *" },
+      enabled: false,
+      target: { mode: "session", sessionId: open },
+    },
+  })) as ScheduledTaskView;
+  await host.handle({ type: "run_scheduled_task", id });
+  await until(async () => Boolean((await taskOf(id))?.lastRun));
+
+  const run = (await taskOf(id))?.lastRun;
+  expect(run).toMatchObject({ status: "completed", delivery: "session" });
+  // Its own session, not a second writer on the open one.
+  expect(run?.sessionPath).not.toBe(open);
+  expect(texts(await snapshot()).some((text) => text.includes("⏰ Report"))).toBe(true);
+});
+
+test("a task the agent creates in a chat answers in that chat by default", async () => {
+  const scheduleHost = (
+    host as unknown as {
+      scheduleHost: (
+        scope: object,
+        manager: object,
+      ) => { create: (input: object) => { name: string } };
+    }
+  ).scheduleHost(
+    {
+      chatKey: "telegram:42",
+      agent: () => ({ id: DEFAULT_AGENT_ID }),
+      workspace: () => ({ id: DEFAULT_WORKSPACE_ID }),
+    },
+    { getSessionFile: () => null },
+  );
+  const base = {
+    prompt: "say hello",
+    schedule: { kind: "cron", expr: "0 9 * * *" },
+    enabled: true,
+    agentId: "",
+    workspaceId: "",
+  };
+  scheduleHost.create({ ...base, name: "Default" });
+  scheduleHost.create({ ...base, name: "Here", target: { mode: "current", sessionId: "s1" } });
+  scheduleHost.create({ ...base, name: "Kept", delivery: { to: "none" } });
+
+  const byName = new Map((await tasks()).map((task) => [task.name, task]));
+  expect(byName.get("Default")?.delivery).toEqual({ to: "peer", peer: "telegram:42" });
+  // A `current` run writes into the chat's conversation, which sends it to the chat itself.
+  expect(byName.get("Here")?.delivery).toBeUndefined();
+  expect(byName.get("Kept")?.delivery).toEqual({ to: "none" });
+  expect(byName.get("Default")?.origin).toBe("telegram:42");
+});
+
+test("a result added to a chat's conversation is also sent to the chat", async () => {
+  model.release("hold-open");
+  await host.handle({ type: "prompt", text: "hold-open", attachments: [] });
+  await until(async () => (await snapshot()).status === "idle");
+  const file = (await snapshot()).sessionPath as string;
+  const internals = host as unknown as {
+    requireServices: () => { chatSessions: { set: (chatKey: string, file: string) => void } };
+    deliverToPeer: (peer: string, name: string, text: string, taskId: string) => Promise<void>;
+  };
+  internals.requireServices().chatSessions.set("telegram:42", file);
+  const sent = vi.spyOn(internals, "deliverToPeer").mockResolvedValue();
+
+  model.release("hold-task");
+  const { id } = (await host.handle({
+    type: "save_scheduled_task",
+    task: {
+      name: "Reminder",
+      prompt: "hold-task",
+      agentId: DEFAULT_AGENT_ID,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+      schedule: { kind: "cron", expr: "0 9 * * *" },
+      enabled: false,
+      target: { mode: "current", sessionId: file },
+    },
+  })) as ScheduledTaskView;
+  await host.handle({ type: "run_scheduled_task", id });
+  await until(async () => Boolean((await taskOf(id))?.lastRun));
+
+  expect(sent).toHaveBeenCalledWith("telegram:42", "Reminder", "reply hold-task", id);
+  expect((await taskOf(id))?.lastRun).toMatchObject({ status: "completed", delivery: "sent" });
+});
+
+test("the approval for a task made in a chat names the chat as its destination", () => {
+  const approvalInput = (input: Record<string, unknown>, chatKey?: string) =>
+    (
+      host as unknown as {
+        approvalInput: (
+          tool: string,
+          input: Record<string, unknown>,
+          chatKey?: string,
+        ) => Record<string, unknown>;
+      }
+    ).approvalInput("schedule_manage", input, chatKey);
+  const create = { action: "create", name: "Report" };
+
+  expect(approvalInput(create, "telegram:42").deliver).toBe("peer:telegram:42");
+  // What the model chose stands, a `current` run answers in the conversation, and the window
+  // keeps the tool's own default.
+  expect(approvalInput({ ...create, deliver: "none" }, "telegram:42").deliver).toBe("none");
+  expect(approvalInput({ ...create, target: "current" }, "telegram:42").deliver).toBeUndefined();
+  expect(approvalInput(create).deliver).toBeUndefined();
+});

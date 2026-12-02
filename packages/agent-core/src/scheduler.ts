@@ -150,6 +150,14 @@ function since(task: Schedulable): number {
 }
 
 /**
+ * Whether a run has covered a one-shot's moment: one that ended at or after it. A run started by
+ * hand before that moment ("Run now" to try the task out) leaves the scheduled one to come.
+ */
+function onceCovered(task: Schedulable, at: number): boolean {
+  return task.lastRunEnd !== null && task.lastRunEnd >= at;
+}
+
+/**
  * The next time the task is scheduled to run, strictly after `now`; null while it is disabled.
  */
 export function nextRun(task: Schedulable, now: number): number | null {
@@ -157,7 +165,7 @@ export function nextRun(task: Schedulable, now: number): number | null {
   const { schedule } = task;
   if (schedule.kind === "once") {
     // Fires at `at` even if that moment is recent and was missed; null once past the window.
-    return task.lastRunEnd !== null || now - schedule.at > CATCH_UP_WINDOW_MS
+    return onceCovered(task, schedule.at) || now - schedule.at > CATCH_UP_WINDOW_MS
       ? null
       : Math.max(schedule.at, now);
   }
@@ -170,7 +178,7 @@ export function lastDue(task: Schedulable, now: number): number | null {
   if (!task.enabled) return null;
   const { schedule } = task;
   if (schedule.kind === "once") {
-    if (task.lastRunEnd !== null) return null;
+    if (onceCovered(task, schedule.at)) return null;
     return schedule.at <= now ? schedule.at : null;
   }
   const cron = parseCron(schedule.expr);
@@ -215,6 +223,12 @@ export interface SchedulerHost {
   changed(): void;
 }
 
+interface Queued {
+  id: string;
+  /** "Run now": runs whatever the schedule says. A scheduled entry is checked again at its turn. */
+  manual: boolean;
+}
+
 /**
  * Decides when tasks run and runs them one at a time, in the order they became due. A task that
  * is queued or running is never queued again. One timer points at the earliest next run and is
@@ -222,7 +236,13 @@ export interface SchedulerHost {
  */
 export class Scheduler {
   private timer: NodeJS.Timeout | undefined;
-  private readonly queue: string[] = [];
+  private readonly queue: Queued[] = [];
+  /**
+   * The slot each task was last started for. The host records a run when it ends; if that fails
+   * (settings.json cannot be written) the slot still looks due, and without this the task would
+   * run again at every tick.
+   */
+  private readonly started = new Map<string, number>();
   private current: string | null = null;
   private stopped = false;
   private pumping = false;
@@ -231,7 +251,7 @@ export class Scheduler {
 
   state(id: string): TaskState {
     if (this.current === id) return "running";
-    return this.queue.includes(id) ? "queued" : "idle";
+    return this.queue.some((entry) => entry.id === id) ? "queued" : "idle";
   }
 
   /** App start: runs what was missed within the last day, then waits for the next slot. */
@@ -253,26 +273,35 @@ export class Scheduler {
 
   /** "Run now": queues the task even when it is disabled. False when it is already queued. */
   runNow(id: string): boolean {
-    return this.enqueue(id);
+    return this.enqueue(id, true);
   }
 
-  private enqueue(id: string): boolean {
+  private enqueue(id: string, manual: boolean): boolean {
     if (this.stopped || this.state(id) !== "idle") return false;
     if (!this.host.tasks().some((task) => task.id === id)) return false;
-    this.queue.push(id);
+    this.queue.push({ id, manual });
     this.host.changed();
     void this.pump();
     return true;
   }
 
+  /** A run was already started for this slot, so it is not started again. */
+  private alreadyStarted(id: string, dueAt: number): boolean {
+    return (this.started.get(id) ?? Number.NEGATIVE_INFINITY) >= dueAt;
+  }
+
   private tick(): void {
     if (this.stopped) return;
     const now = this.host.now();
-    for (const task of this.host.tasks()) {
+    const tasks = this.host.tasks();
+    for (const id of this.started.keys())
+      if (!tasks.some((task) => task.id === id)) this.started.delete(id);
+    for (const task of tasks) {
       if (this.state(task.id) !== "idle") continue;
       const decision = decide(schedulableOf(task), now);
-      if (decision.action === "run") this.enqueue(task.id);
-      else if (decision.action === "skip") this.host.rearm(task.id, now);
+      if (decision.action === "run") {
+        if (!this.alreadyStarted(task.id, decision.dueAt)) this.enqueue(task.id, false);
+      } else if (decision.action === "skip") this.host.rearm(task.id, now);
     }
     this.arm();
   }
@@ -285,8 +314,15 @@ export class Scheduler {
     let wakeAt: number | null = null;
     for (const task of this.host.tasks()) {
       if (this.state(task.id) !== "idle") continue;
-      const next = nextRun(schedulableOf(task), now);
-      if (next !== null && (wakeAt === null || next < wakeAt)) wakeAt = next;
+      const schedulable = schedulableOf(task);
+      let next = nextRun(schedulable, now);
+      if (next === null) continue;
+      if (next <= now) {
+        // A one-shot that is due but not to be started again: look later instead of every second.
+        const due = lastDue(schedulable, now);
+        if (due !== null && this.alreadyStarted(task.id, due)) next = now + MAX_TIMER_MS;
+      }
+      if (wakeAt === null || next < wakeAt) wakeAt = next;
     }
     if (wakeAt === null) return;
     this.timer = setTimeout(() => this.tick(), timerDelay(wakeAt, now));
@@ -296,11 +332,21 @@ export class Scheduler {
     if (this.pumping) return;
     this.pumping = true;
     try {
-      for (let id = this.queue.shift(); id !== undefined; id = this.queue.shift()) {
+      for (let entry = this.queue.shift(); entry !== undefined; entry = this.queue.shift()) {
+        const { id, manual } = entry;
         const task = this.host.tasks().find((candidate) => candidate.id === id);
         if (!task) {
           this.host.changed();
           continue;
+        }
+        if (!manual) {
+          // Switched off, rescheduled or run by hand while it waited: the slot no longer stands.
+          const decision = decide(schedulableOf(task), this.host.now());
+          if (decision.action !== "run" || this.alreadyStarted(id, decision.dueAt)) {
+            this.host.changed();
+            continue;
+          }
+          this.started.set(id, decision.dueAt);
         }
         this.current = id;
         this.host.changed();

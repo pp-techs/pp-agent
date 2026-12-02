@@ -55,6 +55,7 @@ import {
   MAX_RESEARCH_QUESTION_LENGTH,
   type SaveScheduledTaskInput,
   type SessionActivity,
+  type ScheduleDelivery,
   type ScheduledTask,
   type ScheduledTaskView,
   type ServiceStatus,
@@ -245,7 +246,7 @@ import {
 } from "./config-bundle.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { newTaskId, runTitle, validateTaskInput } from "./scheduled-tasks.ts";
-import { nextRun, Scheduler, schedulableOf } from "./scheduler.ts";
+import { decide, nextRun, Scheduler, schedulableOf } from "./scheduler.ts";
 import { VoiceService } from "./transcription.ts";
 import {
   listWorkspaceSkills,
@@ -630,11 +631,20 @@ interface DeliveryEntry {
   sent: boolean;
   /** The scheduled task whose result this is, so a late delivery can update its last run. */
   taskId?: string;
+  /** When it was recorded, epoch milliseconds; absent in entries from before this was kept. */
+  at?: number;
 }
 
 const TASK_RUN_LIMIT_MS = 30 * 60_000;
 /** After the limit aborts a run, how long it may take to wind down before it is given up on. */
 const TASK_ABORT_GRACE_MS = 60_000;
+/** A run the app died in is started this many times in all before it is recorded as failed. */
+const TASK_RUN_ATTEMPTS = 2;
+/** How often a message a chat app could not take is sent again, and for how long after it was written. */
+const REDELIVER_MS = 5 * 60_000;
+const REDELIVER_WINDOW_MS = 24 * 60 * 60_000;
+/** How long a result waits for the conversation it is added to to finish answering. */
+const COMMIT_IDLE_WAIT_MS = 60_000;
 /** Longest a scheduled run or a chat's first turn waits for its MCP servers to connect. */
 const MCP_READY_WAIT_MS = 5_000;
 /** Why a tool call was blocked in a scheduled run; the model sees it as the tool result. */
@@ -721,6 +731,11 @@ export class AgentHost {
   /** Turns of each chat that are running or waiting; a model or level cannot change meanwhile. */
   private readonly turnsPending = new Map<string, number>();
   private chatSweep: NodeJS.Timeout | null = null;
+  /** Sends again the messages a chat app could not take; runs only while some are waiting. */
+  private redeliverTimer: NodeJS.Timeout | null = null;
+  private redelivering = false;
+  /** Deliveries being sent right now, which the resend pass must leave alone. */
+  private readonly deliveriesInFlight = new Set<string>();
 
   /** What chat channels use to talk to the agent. */
   readonly gateway: ChannelGateway = {
@@ -969,6 +984,8 @@ export class AgentHost {
     for (const channel of this.channelServices())
       await channel.stop().catch((error: unknown) => console.error(error));
     this.scheduler?.stop();
+    if (this.redeliverTimer) clearInterval(this.redeliverTimer);
+    this.redeliverTimer = null;
     for (const session of this.taskSessions.values()) void session.abort().catch(() => undefined);
     for (const chat of this.chats.values()) {
       chat.stopped = true;
@@ -3408,8 +3425,10 @@ export class AgentHost {
     computerApps?: Set<string>;
     yolo?: () => boolean;
     chatAccess?: () => ChatAccess;
+    /** The chat this gate asks in, so an approval can say what a default means there. */
+    chatKey?: string;
   }): ExtensionFactory {
-    const { agent, ask, computerApps, yolo, chatAccess } = options;
+    const { agent, ask, computerApps, yolo, chatAccess, chatKey } = options;
     const declinedReason = options.declinedReason ?? "The user declined this action.";
     return (pi) => {
       pi.on("tool_call", async (event, ctx) => {
@@ -3459,7 +3478,7 @@ export class AgentHost {
         if (rule.effective === "allow" && !app) return undefined;
         const described = describeToolCall(
           event.toolName,
-          this.approvalInput(event.toolName, event.input),
+          this.approvalInput(event.toolName, event.input, chatKey),
         );
         const approved = await ask({
           requestId: randomUUID(),
@@ -3539,7 +3558,21 @@ export class AgentHost {
   }
 
   /** What the approval card describes: a note to forget is shown by its text, not its id. */
-  private approvalInput(toolName: string, input: Record<string, unknown>): Record<string, unknown> {
+  private approvalInput(
+    toolName: string,
+    input: Record<string, unknown>,
+    chatKey?: string,
+  ): Record<string, unknown> {
+    // A task made in a chat without `deliver` answers in that chat (see `scheduleHost`); the
+    // approval names that destination instead of the tool's general default.
+    if (
+      toolName === SCHEDULE_TOOL &&
+      chatKey &&
+      input.action === "create" &&
+      typeof input.deliver !== "string" &&
+      input.target !== "current"
+    )
+      return { ...input, deliver: `peer:${chatKey}` };
     if (toolName === COMPUTER_TOOL && typeof input.app === "string") {
       const appName = this.computerAppNames.get(input.app.trim());
       return appName ? { ...input, appName } : input;
@@ -4706,7 +4739,46 @@ export class AgentHost {
       changed: () => emit({ type: "settings_changed", scopes: ["scheduledTasks"] }),
     });
     this.scheduler = scheduler;
+    try {
+      this.settleInterruptedRuns();
+    } catch (error) {
+      console.error(error);
+    }
     scheduler.start();
+  }
+
+  /**
+   * Runs the app died in: their `pendingRun` is still there at start. One that is still due and
+   * was started once is left alone, and the scheduler starts it again. Any other is recorded as
+   * failed, so a task that takes the app down with it is not started at every launch.
+   */
+  private settleInterruptedRuns(): void {
+    const { settings } = this.requireServices();
+    const now = Date.now();
+    const failed = new Set(
+      settings
+        .get()
+        .scheduledTasks.filter((task) => {
+          if (!task.pendingRun) return false;
+          const due = decide(schedulableOf(task), now).action === "run";
+          return !due || task.pendingRun.attempt >= TASK_RUN_ATTEMPTS;
+        })
+        .map((task) => task.id),
+    );
+    if (failed.size === 0) return;
+    settings.update((draft) => {
+      for (const task of draft.scheduledTasks) {
+        if (!failed.has(task.id) || !task.pendingRun) continue;
+        task.lastRun = {
+          at: task.pendingRun.startedAt,
+          durationMs: 0,
+          status: "failed",
+          deniedTools: 0,
+          error: t("scheduler.errors.interrupted"),
+        };
+        delete task.pendingRun;
+      }
+    });
   }
 
   /** Changes one stored task; false when it no longer exists. */
@@ -4787,6 +4859,7 @@ export class AgentHost {
       armedAt: rearm ? now : (previous?.armedAt ?? now),
       lastRun:
         fields.schedule.kind === "once" && scheduleChanged ? null : (previous?.lastRun ?? null),
+      ...(previous?.pendingRun ? { pendingRun: previous.pendingRun } : {}),
     };
     settings.update((draft) => {
       const index = draft.scheduledTasks.findIndex((entry) => entry.id === id);
@@ -4835,7 +4908,15 @@ export class AgentHost {
   private async runScheduledTask(task: ScheduledTask): Promise<void> {
     const services = this.requireServices();
     const startedAt = Date.now();
+    // Written before anything runs, so a run the app dies in is known at the next start
+    // (`settleInterruptedRuns`). When even this cannot be saved, the outcome could not be either,
+    // so the run does not start.
+    this.updateTask(task.id, (draft) => {
+      draft.pendingRun = { startedAt, attempt: (draft.pendingRun?.attempt ?? 0) + 1 };
+    });
     const target = task.target ?? { mode: "new" as const };
+    // The conversation the result is added to afterwards, when the run works apart from it.
+    let commitTo: string | null = target.mode === "current" ? target.sessionId : null;
     let denied = 0;
     let timedOut = false;
     // Assigned inside `work`, so the casts keep the type from narrowing to `null` here.
@@ -4860,31 +4941,43 @@ export class AgentHost {
       const agent = findAgent(settings.get().agents, task.agentId);
       const workspace = findWorkspace(settings.get().workspaces, task.workspaceId);
       const cwd = this.workspaceFor(workspace);
+      const fresh = (title: string): SessionManager => {
+        const created = SessionManager.create(cwd, paths.sessionDir);
+        created.appendCustomEntry(AGENT_ENTRY_TYPE, { agentId: agent.id });
+        created.appendCustomEntry(ORIGIN_ENTRY_TYPE, { kind: "task" });
+        created.appendSessionInfo(title);
+        return created;
+      };
+      const runName = () => runTitle(task.name, new Date(startedAt), currentLanguage());
       let manager: SessionManager;
+      // The named conversation when someone has it open, see below.
+      let openElsewhere: string | null = null;
       if (target.mode === "session") {
         const namedFile =
           this.findSessionPath(target.sessionId) ??
           (task.lastRun?.sessionPath && existsSync(task.lastRun.sessionPath)
             ? task.lastRun.sessionPath
             : null);
-        if (namedFile && existsSync(namedFile)) {
+        if (namedFile && existsSync(namedFile) && this.sessionIsOpen(namedFile)) {
+          // The window or a chat has this conversation open. A second session writing the same
+          // file would fork it, so this run works apart: it reads the conversation's tail and
+          // its result is added there afterwards, like a `current` run.
+          openElsewhere = namedFile;
+          commitTo = namedFile;
+          manager = fresh(runName());
+        } else if (namedFile && existsSync(namedFile)) {
           manager = SessionManager.open(namedFile, paths.sessionDir, cwd);
         } else {
-          manager = SessionManager.create(cwd, paths.sessionDir);
-          manager.appendCustomEntry(AGENT_ENTRY_TYPE, { agentId: agent.id });
-          manager.appendCustomEntry(ORIGIN_ENTRY_TYPE, { kind: "task" });
-          manager.appendSessionInfo(task.name);
+          manager = fresh(task.name);
         }
       } else {
-        manager = SessionManager.create(cwd, paths.sessionDir);
-        manager.appendCustomEntry(AGENT_ENTRY_TYPE, { agentId: agent.id });
-        manager.appendCustomEntry(ORIGIN_ENTRY_TYPE, { kind: "task" });
-        manager.appendSessionInfo(runTitle(task.name, new Date(startedAt), currentLanguage()));
+        manager = fresh(runName());
       }
       let originContext = "";
-      if (target.mode === "current") {
+      if (target.mode === "current" || openElsewhere) {
         const originFile =
-          this.findSessionPath(target.sessionId) ??
+          openElsewhere ??
+          (target.mode === "current" ? this.findSessionPath(target.sessionId) : null) ??
           (task.origin ? this.findSessionPath(task.origin) : null);
         if (originFile && existsSync(originFile)) {
           const originManager = SessionManager.open(originFile, paths.sessionDir);
@@ -4985,16 +5078,22 @@ export class AgentHost {
             runDelivery = `failed: ${errorMessage(error)}`;
           }
         } else if (delivery.to === "session") {
-          if (target.mode === "current") {
-            const committed = await this.commitToOriginSession(
-              target.sessionId,
-              task.origin,
-              task.name,
-              finalText,
-            );
-            runDelivery = committed ? "session" : "failed: origin session not found";
+          if (commitTo !== null) {
+            runDelivery =
+              (await this.commitToOriginSession(
+                commitTo,
+                // Only a `current` run falls back to the chat the task was made in.
+                target.mode === "current" ? task.origin : undefined,
+                task.name,
+                finalText,
+                task.id,
+              )) ?? "failed: origin session not found";
           } else {
-            runDelivery = "session";
+            // A run inside a chat's own conversation: the chat is told too.
+            const chatKey = session?.sessionFile ? this.chatOfSession(session.sessionFile) : null;
+            runDelivery = chatKey
+              ? await this.pushToChat(chatKey, task.name, finalText, task.id)
+              : "session";
           }
         } else {
           runDelivery = "none";
@@ -5018,12 +5117,15 @@ export class AgentHost {
       } finally {
         this.updateTask(task.id, (draft) => {
           draft.lastRun = run;
+          delete draft.pendingRun;
         });
         // A one-shot task that asked to be removed after firing is gone now; a failed run stays,
-        // so the person sees why and can run it again.
+        // so the person sees why and can run it again. A run started by hand before its moment
+        // is not the firing: the task stays for it.
         if (
           task.deleteAfterRun &&
           task.schedule.kind === "once" &&
+          Date.now() >= task.schedule.at &&
           outcome.status === "completed"
         ) {
           this.requireServices().settings.update((draft) => {
@@ -5051,12 +5153,49 @@ export class AgentHost {
     return this.sessionInfoCache.list();
   }
 
+  /** Whether the window (open or answering in the background) or a chat has this session open. */
+  private sessionIsOpen(file: string): boolean {
+    return (
+      this.conversations().some((conversation) => conversation.session.sessionFile === file) ||
+      [...this.chats.values()].some((chat) => chat.session.sessionFile === file)
+    );
+  }
+
+  /** The chat whose current conversation `file` is, as its chat key; null for any other session. */
+  private chatOfSession(file: string): string | null {
+    for (const [key, current] of this.requireServices().chatSessions.entries())
+      if (current === file) return key;
+    return null;
+  }
+
+  /** Sends a run's result to a chat; how it went, in the words of `TaskRun.delivery`. */
+  private async pushToChat(
+    chatKey: string,
+    taskName: string,
+    text: string,
+    taskId: string,
+  ): Promise<string> {
+    try {
+      await this.deliverToPeer(chatKey, taskName, text, taskId);
+      return "sent";
+    } catch (error) {
+      return `failed: ${errorMessage(error)}`;
+    }
+  }
+
+  /**
+   * Adds a run's result to the conversation it belongs to, through the session that has it open
+   * when there is one. When that conversation is a chat's, the text is also sent to the chat:
+   * written to the file alone it would never reach the person's phone. Returns how it went, in
+   * the words of `TaskRun.delivery`, or null when the conversation is gone.
+   */
   private async commitToOriginSession(
     sessionId: string,
     origin: string | undefined,
     taskName: string,
     text: string,
-  ): Promise<boolean> {
+    taskId: string,
+  ): Promise<string | null> {
     const { paths, chatSessions } = this.requireServices();
     let file = this.findSessionPath(sessionId) ?? (origin ? this.findSessionPath(origin) : null);
     if (!file && origin) {
@@ -5067,7 +5206,7 @@ export class AgentHost {
         }
       }
     }
-    if (!file || !existsSync(file)) return false;
+    if (!file || !existsSync(file)) return null;
 
     const messageText = `⏰ ${taskName}\n\n${text}`;
     const assistantMessage: AssistantMessage = {
@@ -5087,27 +5226,32 @@ export class AgentHost {
       stopReason: "stop",
       timestamp: Date.now(),
     };
-    if (this.session?.sessionFile === file) {
-      this.session.sessionManager.appendMessage(assistantMessage);
-      this.requireOpen().transcript.load(branchEntries(this.session.sessionManager));
-      emit({ type: "snapshot", snapshot: this.snapshot() });
-    } else {
-      let activeChat: ChatSession | undefined;
-      for (const chat of this.chats.values()) {
-        if (chat.session.sessionFile === file) {
-          activeChat = chat;
-          break;
-        }
-      }
-      if (activeChat) {
-        activeChat.session.sessionManager.appendMessage(assistantMessage);
-      } else {
-        const manager = SessionManager.open(file, paths.sessionDir);
-        manager.appendMessage(assistantMessage);
+    const conversation = this.conversations().find((entry) => entry.session.sessionFile === file);
+    const chat = [...this.chats.values()].find((entry) => entry.session.sessionFile === file);
+    const live = conversation?.session ?? chat?.session;
+    // In the middle of a turn the message would land between a tool call and its result, so it
+    // waits for the answer to end; one that goes on and on does not hold the task queue.
+    if (live?.isStreaming) {
+      const waited = Promise.withResolvers<void>();
+      const timer = setTimeout(waited.resolve, COMMIT_IDLE_WAIT_MS);
+      try {
+        await Promise.race([live.waitForIdle().catch(() => undefined), waited.promise]);
+      } finally {
+        clearTimeout(timer);
       }
     }
+    if (conversation) {
+      conversation.session.sessionManager.appendMessage(assistantMessage);
+      conversation.transcript.load(branchEntries(conversation.session.sessionManager));
+      if (conversation === this.open) emit({ type: "snapshot", snapshot: this.snapshot() });
+    } else if (chat) {
+      chat.session.sessionManager.appendMessage(assistantMessage);
+    } else {
+      SessionManager.open(file, paths.sessionDir).appendMessage(assistantMessage);
+    }
     emit({ type: "sessions_changed" });
-    return true;
+    const chatKey = this.chatOfSession(file) ?? (origin && this.channelFor(origin) ? origin : null);
+    return chatKey ? this.pushToChat(chatKey, taskName, text, taskId) : "session";
   }
 
   /**
@@ -5124,9 +5268,25 @@ export class AgentHost {
     const message = `⏰ ${taskName}\n\n${text}`;
     // Record the delivery before sending, so a crash can be recovered.
     const deliveryId = randomUUID();
-    this.saveDelivery({ id: deliveryId, peer, message, sent: false, taskId });
-    await this.deliverText(peer, message);
-    this.markDeliverySent(deliveryId);
+    this.saveDelivery({ id: deliveryId, peer, message, sent: false, taskId, at: Date.now() });
+    this.deliveriesInFlight.add(deliveryId);
+    try {
+      await this.deliverText(peer, message);
+      this.markDeliverySent(deliveryId);
+    } catch (error) {
+      // The chat app may be back in a few minutes; the message is sent again without a restart.
+      this.watchDeliveries();
+      throw error;
+    } finally {
+      this.deliveriesInFlight.delete(deliveryId);
+    }
+  }
+
+  private watchDeliveries(): void {
+    this.redeliverTimer ??= setInterval(
+      () => void this.redeliverPending(true),
+      REDELIVER_MS,
+    ).unref();
   }
 
   // Delivery ledger: a JSON file of pending/sent deliveries for crash recovery.
@@ -5166,10 +5326,35 @@ export class AgentHost {
     this.saveDeliveries(deliveries);
   }
 
-  /** Re-sends deliveries that were recorded but never confirmed as sent. */
-  private async redeliverPending(): Promise<void> {
+  /**
+   * Re-sends deliveries that were recorded but never confirmed as sent: all of them at start,
+   * and every few minutes those of the last day (`recentOnly`), until none of those is left.
+   */
+  private async redeliverPending(recentOnly = false): Promise<void> {
+    if (this.redelivering) return;
+    this.redelivering = true;
+    try {
+      await this.resendDeliveries(recentOnly);
+    } finally {
+      this.redelivering = false;
+    }
+    const waiting = this.loadDeliveries().some((entry) => !entry.sent && this.isRecent(entry));
+    if (waiting && !this.disposed) this.watchDeliveries();
+    else if (this.redeliverTimer) {
+      clearInterval(this.redeliverTimer);
+      this.redeliverTimer = null;
+    }
+  }
+
+  private isRecent(entry: DeliveryEntry): boolean {
+    return entry.at !== undefined && Date.now() - entry.at <= REDELIVER_WINDOW_MS;
+  }
+
+  private async resendDeliveries(recentOnly: boolean): Promise<void> {
     const deliveries = this.loadDeliveries();
-    const pending = deliveries.filter((d) => !d.sent);
+    const pending = deliveries.filter(
+      (d) => !d.sent && !this.deliveriesInFlight.has(d.id) && (!recentOnly || this.isRecent(d)),
+    );
     for (const entry of pending) {
       try {
         await this.deliverText(entry.peer, entry.message);
@@ -5222,8 +5407,17 @@ export class AgentHost {
         return file ? sessionRef(file) : null;
       },
       create: (input) => {
+        // A task made in a chat answers in that chat unless the model said otherwise: left in
+        // its own conversation, the result would never reach the person's phone. A `current`
+        // run already writes into this chat's conversation, which sends it too.
+        const delivery: ScheduleDelivery | undefined =
+          input.delivery ??
+          (scope.chatKey && input.target?.mode !== "current"
+            ? { to: "peer", peer: scope.chatKey }
+            : undefined);
         const task = this.saveScheduledTask({
           ...input,
+          ...(delivery ? { delivery } : {}),
           agentId: scope.agent().id,
           workspaceId: scope.workspace().id,
           ...(scope.chatKey ? { origin: scope.chatKey } : {}),
@@ -5477,6 +5671,7 @@ export class AgentHost {
         agent,
         ask: (request) => this.askInChat(chat, request),
         chatAccess,
+        chatKey,
       }),
       chatAccess,
       askUser: (call, signal) => this.askQuestionInChat(chat, call, signal),

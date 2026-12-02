@@ -306,6 +306,7 @@
       "timedOut": "Lần chạy mất quá lâu nên đã bị dừng.",
       "runFailed": "Lần chạy thất bại.",
       "stopped": "Lần chạy đã bị dừng.",
+      "interrupted": "Ứng dụng đã đóng khi tác vụ đang chạy nên lần chạy chưa hoàn tất.",
       "noAnswer": "Tác nhân không trả lời."
     }
   },
