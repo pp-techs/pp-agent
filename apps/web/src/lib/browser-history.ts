@@ -5,6 +5,8 @@ export interface HistoryEntry {
   title: string;
   visits: number;
   last: number;
+  /** A `data:` URL; missing until the site is visited with an icon. */
+  favicon?: string;
 }
 
 const KEY = "pp.browser.history";
@@ -28,7 +30,11 @@ function save(next: HistoryEntry[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
-    // Storage may be unavailable; the history then lasts until the window closes.
+    // Full or unavailable. Keep the sites without their icons; failing that, the history lasts
+    // until the window closes.
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next.map(({ favicon: _, ...entry }) => entry)));
+    } catch {}
   }
   for (const listener of listeners) listener();
 }
@@ -50,9 +56,25 @@ export function recordVisit(url: string, title: string): void {
     title: found?.title || (new URL(url).pathname === "/" ? title : "") || "",
     visits: (found?.visits ?? 0) + 1,
     last: Date.now(),
+    favicon: found?.favicon,
   };
   if (!entry.title && title && new URL(url).pathname === "/") entry.title = title;
   save([entry, ...list.filter((item) => item.url !== site)].slice(0, MAX));
+}
+
+/** Remembers the icon of a visited site; a site not in the history is ignored. */
+export function recordFavicon(url: string, favicon: string): void {
+  const site = siteOf(url);
+  const list = load();
+  const found = list.find((entry) => entry.url === site);
+  if (!found || found.favicon === favicon) return;
+  save(list.map((entry) => (entry === found ? { ...entry, favicon } : entry)));
+}
+
+/** The remembered icon of the site `url` is on. */
+export function faviconOf(url: string): string | undefined {
+  const site = siteOf(url);
+  return load().find((entry) => entry.url === site)?.favicon;
 }
 
 export function removeSite(url: string): HistoryEntry | undefined {

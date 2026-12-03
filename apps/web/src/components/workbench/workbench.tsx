@@ -34,6 +34,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 import { FileTypeIcon } from "@/components/panel/file-icon";
+import { SiteIcon } from "@/components/panel/site-icon";
 import { PanelTab, PanelTabs } from "@/components/panel/panel-tabs";
 import {
   OpenFolderButton,
@@ -43,6 +44,7 @@ import {
 import { isWebApp } from "@/lib/bridge";
 import { useBrowserState, useTerminals, useWorkspaceWatch } from "@/hooks/use-panel-state";
 import { useSessionCleanup } from "@/hooks/use-session-cleanup";
+import { faviconOf } from "@/lib/browser-history";
 import { tabLabel } from "@/lib/browser-tabs";
 import {
   closeMainTab,
@@ -183,7 +185,14 @@ function GroupStrip({
       case "browser": {
         const page = browser?.tabs.find((item) => item.id === tab.id);
         return {
-          icon: <GlobeIcon className={page?.loading ? "animate-pulse" : undefined} />,
+          icon: (
+            <SiteIcon
+              // The remembered icon fills in while the page's own is still downloading.
+              src={page ? (page.favicon ?? faviconOf(page.url)) : undefined}
+              fallback={<GlobeIcon className={page?.loading ? "animate-pulse" : undefined} />}
+              className={page?.loading ? "animate-pulse" : undefined}
+            />
+          ),
           label: page ? tabLabel(page, t("panel.browser.newTab")) : "…",
         };
       }

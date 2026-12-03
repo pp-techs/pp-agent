@@ -650,3 +650,34 @@ test("the approval for a task made in a chat names the chat as its destination",
   expect(approvalInput({ ...create, target: "current" }, "telegram:42").deliver).toBeUndefined();
   expect(approvalInput(create).deliver).toBeUndefined();
 });
+
+test("workspaces keep the order the person gave them", async () => {
+  const names = async () =>
+    ((await host.handle({ type: "list_workspaces" })) as { id: string; name: string }[]).map(
+      (workspace) => workspace.name,
+    );
+  const add = async (name: string) =>
+    (
+      (await host.handle({
+        type: "save_workspace",
+        workspace: {
+          name,
+          icon: "📁",
+          dir: await mkdtemp(join(tmpdir(), "pp-agent-workspace-")),
+          agentId: null,
+        },
+      })) as { id: string }
+    ).id;
+  const zeta = await add("Zeta");
+  const all = (await host.handle({ type: "list_workspaces" })) as { id: string }[];
+
+  await host.handle({
+    type: "reorder_workspaces",
+    ids: [zeta, "gone", ...all.map((workspace) => workspace.id).filter((id) => id !== zeta)],
+  });
+  expect((await names())[0]).toBe("Zeta");
+
+  // One created afterwards goes last, whatever its name.
+  await add("Alpha");
+  expect((await names()).at(-1)).toBe("Alpha");
+});

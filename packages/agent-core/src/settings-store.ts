@@ -81,6 +81,7 @@ function parse(raw: unknown): SettingsFile {
     gateways: [],
     agents: readAgents(null),
     workspaces: readWorkspaces(null, readAgents(null), null),
+    workspaceOrder: [],
     activeAgentId: DEFAULT_AGENT_ID,
     thinkingLevel: "off",
     language: "system",
@@ -117,6 +118,10 @@ function parse(raw: unknown): SettingsFile {
   settings.agents = readAgents(value.agents);
   // Files from before workspaces carry each agent's folder; they become workspaces here.
   settings.workspaces = readWorkspaces(value.workspaces, settings.agents, value.agents);
+  if (Array.isArray(value.workspaceOrder))
+    settings.workspaceOrder = [
+      ...new Set(value.workspaceOrder.filter((id) => typeof id === "string")),
+    ];
   const activeAgentId = value.activeAgentId;
   if (
     typeof activeAgentId === "string" &&

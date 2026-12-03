@@ -133,6 +133,8 @@
       "newChat": "New chat in {{name}}",
       "actions": "Actions for {{name}}",
       "editInSettings": "Edit in Settings",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
       "delete": "Delete workspace",
       "deleteTitle": "Delete this workspace?",
       "deleteDescription": "“{{name}}” will be removed. Its chats move to the built-in workspace, and its files stay in the folder.",

@@ -769,6 +769,8 @@ export interface SettingsFile extends AppSettings {
   agents: AgentProfile[];
   /** Always contains the workspace with id `DEFAULT_WORKSPACE_ID`. */
   workspaces: WorkspaceProfile[];
+  /** Workspace ids in the order the person arranged them; empty until they do. */
+  workspaceOrder: string[];
   webSearch: WebSearchConfig;
   /** File names of the pinned conversations (`<id>.jsonl` inside the sessions folder). */
   pinnedSessions: string[];
@@ -1714,8 +1716,10 @@ export interface AgentCommandMap {
   /** Merges a `ConfigBundleFile` JSON into settings.json and mcp.json; fields it leaves out stay. */
   import_config: { params: { json: string }; result: ConfigImportReport };
 
-  /** Default workspace first, then by name. */
+  /** In the person's order; the ones they never arranged follow, default first, then by name. */
   list_workspaces: { params: NoParams; result: WorkspaceProfile[] };
+  /** Saves the order of the workspaces; unknown ids are ignored. */
+  reorder_workspaces: { params: { ids: string[] }; result: WorkspaceProfile[] };
   /**
    * One folder of a workspace, for a person reading the computer's files from the app on a phone.
    * `dir` is relative to the workspace folder, `/`-separated ("" for its top).
@@ -1999,6 +2003,8 @@ export interface BrowserTab {
   profileId: string;
   url: string;
   title: string;
+  /** The site's icon as a `data:` URL; null until it loads or when the site has none. */
+  favicon: string | null;
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;

@@ -8,6 +8,7 @@ import {
   type Input,
   Menu,
   type MenuItemConstructorOptions,
+  nativeImage,
   type Session,
   session,
   type WebContents,
@@ -17,6 +18,7 @@ import { translator } from "../i18n.ts";
 import { isPrivateTarget, isWebUrl, toAddress } from "./address.ts";
 import { type PortableCookie, toElectronCookie } from "./cookies/portable.ts";
 import type { BrowserDriver, NavigationSource } from "./driver.ts";
+import { loadFavicon } from "./favicon.ts";
 
 /** Partition folders are `Partitions/pp-browser-<profile id>` inside the app's data folder. */
 const PARTITION_PREFIX = "pp-browser-";
@@ -27,6 +29,8 @@ const MAX_TABS = 20;
  */
 const UNSHOWN_BOUNDS: BrowserBounds = { x: 0, y: 0, width: 1024, height: 768 };
 const COOKIE_BATCH = 50;
+/** Pixels a bitmap favicon is shrunk to: sharp at the sizes the app draws, small to keep. */
+const FAVICON_SIZE = 64;
 /** Web permissions a side panel page may use; camera, location, notifications… are refused. */
 const ALLOWED_PERMISSIONS = new Set(["fullscreen", "clipboard-sanitized-write", "pointerLock"]);
 /** Sign-in popups (`window.open` with features) stay windows, so they can talk to their opener. */
@@ -99,6 +103,10 @@ interface Tab {
   view: WebContentsView;
   /** The description of the load failure the page is showing, if any. */
   loadError: string | null;
+  /** The icon of the site last loaded, shown while the page stays on that site. */
+  favicon: { origin: string; data: string } | null;
+  /** Counts icon downloads, so a late one does not replace a newer one. */
+  faviconRequest: number;
 }
 
 export interface BrowserHostOptions {
@@ -363,6 +371,8 @@ export class BrowserHost implements BrowserDriver {
       session: conversation,
       view,
       loadError: null,
+      favicon: null,
+      faviconRequest: 0,
     };
     this.tabs.set(tab.id, tab);
     this.wire(tab);
@@ -416,6 +426,7 @@ export class BrowserHost implements BrowserDriver {
     ] as const) {
       contents.on(name as "did-start-loading", () => this.emit());
     }
+    contents.on("page-favicon-updated", (_event, urls) => void this.updateFavicon(tab, urls));
     contents.on("before-input-event", (event, input) => {
       const togglePanel = isTogglePanelInput(input);
       const zoom = zoomActionOf(input);
@@ -453,6 +464,22 @@ export class BrowserHost implements BrowserDriver {
         window: this.window ?? undefined,
       });
     });
+  }
+
+  private async updateFavicon(tab: Tab, urls: string[]): Promise<void> {
+    const contents = tab.view.webContents;
+    const origin = originOf(contents.getURL());
+    if (!origin) return;
+    const request = ++tab.faviconRequest;
+    const target = contents.session;
+    const data = await loadFavicon(urls, {
+      fetch: (url, init) => target.fetch(url, init),
+      shrink: shrinkIcon,
+      refuses: this.agentPages.has(contents.id) ? isPrivateTarget : undefined,
+    });
+    if (!data || request !== tab.faviconRequest || contents.isDestroyed()) return;
+    tab.favicon = { origin, data };
+    this.emit();
   }
 
   private contextMenu(tab: Tab, params: ContextMenuParams): MenuItemConstructorOptions[] {
@@ -579,6 +606,17 @@ function guard(contents: WebContents): void {
   contents.on("will-redirect", refuse);
 }
 
+function originOf(url: string): string | null {
+  return isWebUrl(url) ? new URL(url).origin : null;
+}
+
+/** Null for formats Electron cannot decode (ICO outside Windows, GIF, WebP) and for small icons. */
+function shrinkIcon(bytes: Buffer): Buffer | null {
+  const image = nativeImage.createFromBuffer(bytes);
+  if (image.isEmpty() || image.getSize().width <= FAVICON_SIZE) return null;
+  return image.resize({ width: FAVICON_SIZE, quality: "best" }).toPNG();
+}
+
 /** Load failures (no network, a mistyped host) show in the page; they are not errors of the app. */
 function load(contents: WebContents, url: string): void {
   if (!isWebUrl(url)) return;
@@ -595,6 +633,7 @@ function describe(tab: Tab): BrowserTab {
     session: tab.session,
     url: url === "about:blank" ? "" : url,
     title: destroyed || url === "about:blank" ? "" : contents.getTitle(),
+    favicon: tab.favicon && tab.favicon.origin === originOf(url) ? tab.favicon.data : null,
     loading: !destroyed && contents.isLoading(),
     canGoBack: !destroyed && contents.navigationHistory.canGoBack(),
     canGoForward: !destroyed && contents.navigationHistory.canGoForward(),

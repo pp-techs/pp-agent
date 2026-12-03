@@ -21,7 +21,7 @@ import type {
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { queryKeys } from "@/lib/queries";
+import { queryKeys, workspacesQuery } from "@/lib/queries";
 
 function showError(error: Error) {
   toast.error(error.message);
@@ -613,6 +613,24 @@ export function useSetWorkspaceSkillsTrust(bridge: DesktopBridge) {
       bridge.agent.command({ type: "set_workspace_skills_trust", ...input }),
     onSuccess: () => Promise.all([invalidateWorkspaces(), invalidateSkills()]),
     onError: showError,
+  });
+}
+
+/** Shows the new order at once, and the saved one if saving fails. */
+export function useReorderWorkspaces(bridge: DesktopBridge) {
+  const queryClient = useQueryClient();
+  const { queryKey } = workspacesQuery(bridge);
+  return useMutation({
+    mutationFn: (ids: string[]) => bridge.agent.command({ type: "reorder_workspaces", ids }),
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(
+        queryKey,
+        (list) => list && [...list].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
+      );
+    },
+    onError: showError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey, exact: true }),
   });
 }
 

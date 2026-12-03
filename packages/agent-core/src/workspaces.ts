@@ -37,10 +37,19 @@ export function summarizeWorkspace(workspace: WorkspaceProfile): WorkspaceSummar
   return { id: workspace.id, name: workspace.name, icon: workspace.icon };
 }
 
-/** Default workspace first, then by name. */
-export function sortWorkspaces(workspaces: readonly WorkspaceProfile[]): WorkspaceProfile[] {
+/**
+ * The ids in `order` first, as listed; the rest (such as workspaces created since) follow, default
+ * workspace first, then by name.
+ */
+export function sortWorkspaces(
+  workspaces: readonly WorkspaceProfile[],
+  order: readonly string[] = [],
+): WorkspaceProfile[] {
+  const places = new Map(order.map((id, index) => [id, index]));
+  const place = (workspace: WorkspaceProfile) => places.get(workspace.id) ?? order.length;
   return [...workspaces].sort(
     (a, b) =>
+      place(a) - place(b) ||
       Number(b.id === DEFAULT_WORKSPACE_ID) - Number(a.id === DEFAULT_WORKSPACE_ID) ||
       a.name.localeCompare(b.name),
   );

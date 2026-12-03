@@ -125,6 +125,8 @@
       "newChat": "Cuộc trò chuyện mới trong {{name}}",
       "actions": "Thao tác cho {{name}}",
       "editInSettings": "Chỉnh sửa trong Cài đặt",
+      "moveUp": "Chuyển lên",
+      "moveDown": "Chuyển xuống",
       "delete": "Xóa không gian làm việc",
       "deleteTitle": "Xóa không gian làm việc này?",
       "deleteDescription": "“{{name}}” sẽ bị xóa. Các cuộc trò chuyện của nó sẽ chuyển sang không gian làm việc mặc định, còn các tệp vẫn nằm trong thư mục.",

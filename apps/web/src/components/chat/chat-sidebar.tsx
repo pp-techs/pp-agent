@@ -44,9 +44,12 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@workspace/ui/components/sidebar";
+import { cn } from "@workspace/ui/lib/utils";
 import { useUiLabels } from "@workspace/ui/components/ui-labels";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CalendarClockIcon,
   DownloadIcon,
   EraserIcon,
@@ -75,7 +78,7 @@ import { useExportSession } from "@/hooks/use-export-session";
 import { IS_MAC } from "@/hooks/use-panel-shortcut";
 import type { Page } from "@/lib/pages";
 import { isWebApp, maySend } from "@/lib/bridge";
-import { useDeleteWorkspace } from "@/lib/extension-queries";
+import { useDeleteWorkspace, useReorderWorkspaces } from "@/lib/extension-queries";
 import { confirmLeaveTemporary } from "@/lib/confirm-leave-temporary";
 import { i18n } from "@/lib/i18n";
 import {
@@ -90,6 +93,7 @@ import {
   useRenameSession,
   workspacesQuery,
 } from "@/lib/queries";
+import { moveTo } from "@/lib/reorder";
 import { useChatStore } from "@/stores/chat-store";
 
 /** Chats listed per workspace before "Show more". */
@@ -102,6 +106,8 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 /** How often the ages beside the chats are worked out again. */
 const CLOCK_TICK_MS = 30 * 1000;
+/** Marks a drag as a workspace being moved, so files and text dragged over the list are ignored. */
+const WORKSPACE_DRAG_TYPE = "application/x-pp-workspace";
 
 /** "now", "5m", "3h", "2d", "4w", then the date: compact enough to sit beside a chat title. */
 function relativeTime(modified: number, now = Date.now()) {
@@ -251,6 +257,10 @@ export function ChatSidebar({
   const pinSession = usePinSession(bridge);
   const exportSession = useExportSession(bridge);
   const deleteWorkspace = useDeleteWorkspace(bridge);
+  const reorderWorkspaces = useReorderWorkspaces(bridge);
+  const [dragged, setDragged] = React.useState<string | null>(null);
+  // Where the dragged workspace would land: a gap in the list, 0 being above the first.
+  const [dropGap, setDropGap] = React.useState<number | null>(null);
   const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(new Set());
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -301,6 +311,18 @@ export function ChatSidebar({
     if (!next.delete(id)) next.add(id);
     return next;
   };
+
+  const workspaceIds = (workspaces.data ?? []).map((workspace) => workspace.id);
+
+  function moveWorkspace(id: string, gap: number) {
+    const next = moveTo(workspaceIds, id, gap);
+    if (next !== workspaceIds) reorderWorkspaces.mutate(next);
+  }
+
+  function endDrag() {
+    setDragged(null);
+    setDropGap(null);
+  }
 
   async function removeWorkspace(workspace: WorkspaceProfile) {
     const confirmed = await ConfirmModal.show({
@@ -426,7 +448,7 @@ export function ChatSidebar({
     );
   }
 
-  function renderWorkspace(workspace: WorkspaceProfile) {
+  function renderWorkspace(workspace: WorkspaceProfile, index: number) {
     const list = byWorkspace.get(workspace.id) ?? [];
     const open = !collapsed.has(workspace.id);
     const showAll = expanded.has(workspace.id);
@@ -446,9 +468,42 @@ export function ChatSidebar({
     const hasSessions =
       list.length > 0 || pinned.some((session) => session.workspaceId === workspace.id);
     return (
-      <React.Fragment key={workspace.id}>
+      <div
+        key={workspace.id}
+        className={cn(
+          "relative flex flex-col gap-1",
+          // The line showing where the dragged workspace lands, in the middle of the gap.
+          "before:pointer-events-none before:absolute before:inset-x-2 before:h-0.5 before:rounded-full before:bg-primary before:opacity-0",
+          dropGap === index && "before:-top-0.5 before:opacity-100",
+          dropGap === workspaceIds.length &&
+            index === workspaceIds.length - 1 &&
+            "before:-bottom-0.5 before:opacity-100",
+          dragged === workspace.id && "opacity-50",
+        )}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes(WORKSPACE_DRAG_TYPE)) return;
+          event.preventDefault();
+          const { top, height } = event.currentTarget.getBoundingClientRect();
+          setDropGap(event.clientY < top + height / 2 ? index : index + 1);
+        }}
+        onDrop={(event) => {
+          const id = event.dataTransfer.getData(WORKSPACE_DRAG_TYPE);
+          if (!id || dropGap === null) return;
+          event.preventDefault();
+          moveWorkspace(id, dropGap);
+          endDrag();
+        }}
+      >
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem
+            draggable={workspaceIds.length > 1}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData(WORKSPACE_DRAG_TYPE, workspace.id);
+              setDragged(workspace.id);
+            }}
+            onDragEnd={endDrag}
+          >
             <SidebarMenuButton
               isActive={holdsEmptyChat}
               aria-expanded={open}
@@ -492,6 +547,19 @@ export function ChatSidebar({
                   <PencilIcon />
                   {t("sidebar.workspace.editInSettings")}
                 </DropdownMenuItem>
+                {/* Dragging does the same; these also work by keyboard and on a touch screen. */}
+                {index > 0 && (
+                  <DropdownMenuItem onClick={() => moveWorkspace(workspace.id, index - 1)}>
+                    <ArrowUpIcon />
+                    {t("sidebar.workspace.moveUp")}
+                  </DropdownMenuItem>
+                )}
+                {index < workspaceIds.length - 1 && (
+                  <DropdownMenuItem onClick={() => moveWorkspace(workspace.id, index + 2)}>
+                    <ArrowDownIcon />
+                    {t("sidebar.workspace.moveDown")}
+                  </DropdownMenuItem>
+                )}
                 {hasSessions && maySend("clear_sessions") && (
                   <DropdownMenuItem
                     variant="destructive"
@@ -537,7 +605,7 @@ export function ChatSidebar({
             )}
           </SidebarMenu>
         )}
-      </React.Fragment>
+      </div>
     );
   }
 
@@ -603,7 +671,13 @@ export function ChatSidebar({
           >
             <SettingsIcon aria-hidden />
           </SidebarGroupAction>
-          <SidebarGroupContent className="flex flex-col gap-1">
+          <SidebarGroupContent
+            className="flex flex-col gap-1"
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                setDropGap(null);
+            }}
+          >
             {(sessions.isError && !sessions.data) || (workspaces.isError && !workspaces.data) ? (
               <p className="px-3 py-1.5 text-xs text-destructive">{t("sidebar.loadError")}</p>
             ) : sessions.isPending || workspaces.isPending ? (

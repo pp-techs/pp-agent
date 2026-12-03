@@ -1191,7 +1191,9 @@ export class AgentHost {
         return this.importConfig(command.json);
 
       case "list_workspaces":
-        return sortWorkspaces(services.settings.get().workspaces);
+        return this.listWorkspaces();
+      case "reorder_workspaces":
+        return this.reorderWorkspaces(command.ids);
       case "list_workspace_files":
         return listWorkspaceFolder(
           this.filesRoot(command.workspaceId),
@@ -4653,6 +4655,21 @@ export class AgentHost {
   // Workspaces
   // -------------------------------------------------------------------------------------------
 
+  private listWorkspaces(): WorkspaceProfile[] {
+    const { workspaces, workspaceOrder } = this.requireServices().settings.get();
+    return sortWorkspaces(workspaces, workspaceOrder);
+  }
+
+  private reorderWorkspaces(ids: readonly string[]): WorkspaceProfile[] {
+    const { settings } = this.requireServices();
+    const known = new Set(settings.get().workspaces.map((workspace) => workspace.id));
+    settings.update((draft) => {
+      draft.workspaceOrder = [...new Set(ids)].filter((id) => known.has(id));
+    });
+    this.changed(["workspaces"], {});
+    return this.listWorkspaces();
+  }
+
   /** The AGENTS.md in the workspace's folder, with the other context files loaded next to it. */
   private readWorkspaceInstructions(id: string): Promise<WorkspaceInstructions> {
     const { paths } = this.requireServices();
@@ -4707,6 +4724,8 @@ export class AgentHost {
     this.requireWorkspace(id);
     settings.update((draft) => {
       draft.workspaces = draft.workspaces.filter((entry) => entry.id !== id);
+      // A later workspace may get the same id; it must not take this one's place.
+      draft.workspaceOrder = draft.workspaceOrder.filter((entry) => entry !== id);
     });
     // Its conversations stay on disk and show up in the default workspace; its notes stay in its
     // folder's MEMORY.md.

@@ -41,10 +41,12 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { SiteIcon } from "@/components/panel/site-icon";
 import { IS_MAC } from "@/hooks/use-panel-shortcut";
 import { SettingsModal } from "@/components/modals/settings-modal";
 import { takeAddressFocus } from "@/lib/browser-tabs";
 import {
+  recordFavicon,
   recordVisit,
   removeSite,
   restoreSite,
@@ -215,7 +217,7 @@ function StartPage({ onOpenUrl }: { onOpenUrl: (url: string) => void }) {
                 onClick={() => onOpenUrl(site.url)}
               >
                 <span className="grid size-9 place-items-center rounded-full bg-muted text-sm font-semibold uppercase">
-                  {host[0]}
+                  <SiteIcon src={site.favicon} fallback={host[0]} className="size-5" />
                 </span>
                 <span className="w-full truncate text-xs">{host}</span>
               </button>
@@ -341,6 +343,11 @@ export function BrowserView({
     // A visit counts once per address, not per title change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visitedUrl]);
+  // After the visit above, so the site is in the history; the icon may also arrive later.
+  const favicon = tab?.favicon;
+  React.useEffect(() => {
+    if (visitedUrl && favicon) recordFavicon(visitedUrl, favicon);
+  }, [visitedUrl, favicon]);
 
   const shownUrl = tab?.url ?? "";
   const address = draft ?? shownUrl;
@@ -418,7 +425,7 @@ export function BrowserView({
                 <li key={site.url} role="option" aria-selected="false">
                   <button
                     type="button"
-                    className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-xs hover:bg-accent"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-accent"
                     // Before the blur that would drop the draft and the list.
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
@@ -428,6 +435,11 @@ export function BrowserView({
                       else onOpen(profileId, site.url);
                     }}
                   >
+                    <SiteIcon
+                      src={site.favicon}
+                      fallback={<GlobeIcon className="size-3.5 shrink-0 text-muted-foreground" />}
+                      className="size-3.5"
+                    />
                     <span className="truncate font-medium">{site.title || site.url}</span>
                     {site.title && (
                       <span className="truncate text-muted-foreground">{site.url}</span>
