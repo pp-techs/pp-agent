@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.40.2] — 2026-12-03
+
+Browser tabs, the new tab page's suggestions and address suggestions now show each website's own icon. Sites you visited before show their icon after the next visit.
+
+Put the workspaces in the sidebar in your own order: drag one up or down, or use **Move up** and **Move down** in its menu.
+
+Research runs keep everything their helpers found: each helper's full findings are saved next to the report in a `notes` folder, so nothing is lost when a summary is shortened. A new `/research` in a conversation that already has a report builds on it (or starts fresh, if you pick that on the plan card). A long run now saves its report with what it has a few turns before its limit instead of stopping without one, deep runs get more turns, and the red-team reviewers think harder before they answer.
+
+The agent and its research helpers can now read pages built by scripts, such as web apps that used to come back empty. When a page looks empty or shows a bot check, PP Agent loads it again in a hidden browser of its own, without your sign-ins, and reads what the page shows; this needs the PP Agent window to be open. A research plan now also warns you when helpers cannot use the web, and says how to allow it.
+
 ## [0.40.1] — 2026-12-02
 
 Scheduled tasks are more dependable. A reminder or report the agent sets up from Telegram or Zalo now answers in that chat by default, instead of staying in a conversation on the computer. Pressing **Run now** on a one-time task before its time no longer cancels the scheduled run, and a task switched off while it waits its turn no longer runs. A task set to continue one conversation no longer splits it when that conversation is open. If the app closes in the middle of a run, the run is tried once more and then shown as failed, rather than starting again at every launch; a run whose result cannot be saved is not repeated every minute. A message a chat app could not take is sent again within minutes, without restarting the app.
