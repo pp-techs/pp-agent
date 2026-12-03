@@ -326,7 +326,8 @@ import {
   RESEARCH_TOOLS,
   researchContinuation,
   researchEntry,
-  researchOutcome,
+  openedPages,
+  settleResearchTurn,
   researchSection,
   type ResearchHost,
   type ResearchState,
@@ -595,6 +596,13 @@ function queuedText(raw: string): string {
   return text || (skills?.names.map((name) => `/${name}`).join(" ") ?? raw);
 }
 
+/** The model's newest message in `session`, which says how the last turn ended. */
+function lastReply(session: AgentSession): AssistantMessage | undefined {
+  return session.messages.findLast(
+    (message): message is AssistantMessage => message.role === "assistant",
+  );
+}
+
 /** Messages sent while `session` answers that it has not read yet. */
 function queuedMessages(session: AgentSession): QueuedMessages {
   return {
@@ -742,6 +750,9 @@ export class AgentHost {
   private redelivering = false;
   /** Deliveries being sent right now, which the resend pass must leave alone. */
   private readonly deliveriesInFlight = new Set<string>();
+
+  /** Conversation files deleted since the start; a chat never opens or keeps one again. */
+  private readonly deletedFiles = new Set<string>();
 
   /** What chat channels use to talk to the agent. */
   readonly gateway: ChannelGateway = {
@@ -2038,27 +2049,17 @@ export class AgentHost {
     this.applyActiveTools(conversation.session, this.liveScope(conversation));
     const run = conversation.research;
     if (run?.status !== "active" || conversation.interrupted) return;
-    run.turns += 1;
-    const last = conversation.session.messages.findLast(
-      (message): message is AssistantMessage => message.role === "assistant",
-    );
-    const outcome = researchOutcome({
-      stopReason: last?.stopReason,
+    const next = settleResearchTurn(run, {
+      stopReason: lastReply(conversation.session)?.stopReason,
       toolCalls: conversation.toolCalls,
     });
-    if (outcome === "pause") run.status = "paused";
-    else if (outcome === "stall") run.stalled = true;
-    else if (run.turns >= MAX_RESEARCH_TURNS[run.depth]) {
-      run.status = "paused";
+    if (next !== "continue") {
       this.researchChanged(conversation);
-      emit({
-        type: "error",
-        message: t("research.turnCap", { max: MAX_RESEARCH_TURNS[run.depth] }),
-      });
-      return;
-    }
-    if (outcome !== "continue") {
-      this.researchChanged(conversation);
+      if (next === "turnCap")
+        emit({
+          type: "error",
+          message: t("research.turnCap", { max: MAX_RESEARCH_TURNS[run.depth] }),
+        });
       return;
     }
     // Let the settled run finish unwinding before the next one starts.
@@ -2069,48 +2070,24 @@ export class AgentHost {
     });
   }
 
-  /**
-   * Counts the web pages a research run opened: the lead's own `web_fetch` results and the pages
-   * its helpers visited (reported in `delegate_task`'s `details.helpers[].steps`). Only the count
-   * is shown; the sources the report cites come from `research_sources`.
-   */
-  private noteResearchPages(
-    conversation: Conversation,
-    toolName: string | undefined,
-    content: unknown[],
-    details: unknown,
+  /** A chat's research host. Changes need no emit: a chat is not the window's conversation. */
+  private chatResearchHost(chat: Pick<ChatRuntime, "research">): ResearchHost {
+    return this.researchHost(
+      () => chat.research ?? null,
+      () => {},
+    );
+  }
+
+  /** Counts the web pages a finished tool call opened, while a research run is active. */
+  private noteOpenedPages(
+    research: ResearchHost | undefined,
+    event: Extract<AgentSessionEvent, { type: "tool_execution_end" }>,
   ): void {
-    const run = conversation.research;
-    if (!run || run.status !== "active") return;
-    const urls: string[] = [];
-    const text = content
-      .map((part) => (part && typeof part === "object" && "text" in part ? part.text : ""))
-      .join("\n");
-    if (toolName === WEB_FETCH_TOOL) {
-      for (const match of text.matchAll(/<web_page\s+url="([^"]+)"/g)) urls.push(match[1]);
-    } else if (toolName === DELEGATE_TOOL) {
-      const helpers =
-        details && typeof details === "object" && "helpers" in details
-          ? details.helpers
-          : undefined;
-      if (Array.isArray(helpers)) {
-        for (const helper of helpers) {
-          const steps =
-            helper && typeof helper === "object" && "steps" in helper ? helper.steps : undefined;
-          if (!Array.isArray(steps)) continue;
-          for (const step of steps) {
-            if (
-              step &&
-              typeof step === "object" &&
-              step.tool === "web_fetch" &&
-              typeof step.target === "string"
-            )
-              urls.push(step.target);
-          }
-        }
-      }
-    }
-    if (urls.length > 0) this.liveScope(conversation).research?.noteVisited(urls);
+    if (research?.current()?.status !== "active") return;
+    const content: unknown = event.result?.content;
+    research.noteVisited(
+      openedPages(event.toolName, Array.isArray(content) ? content : [], event.result?.details),
+    );
   }
 
   /**
@@ -2210,10 +2187,15 @@ export class AgentHost {
     if (!conversation) return;
     const file = conversation.session.sessionFile;
     if (file && (conversation.running || conversation.session.isStreaming)) {
-      // Nobody watches it there: the goal waits for the person to come back and resume it.
+      // Nobody watches it there: a goal or a research run waits for the person to come back and
+      // resume it.
       if (conversation.goal?.status === "active") {
         conversation.goal.status = "paused";
         this.goalChanged(conversation);
+      }
+      if (conversation.research?.status === "active") {
+        conversation.research.status = "paused";
+        this.researchChanged(conversation);
       }
       conversation.agentId = this.agentId;
       conversation.workspaceId = this.workspaceId;
@@ -2435,6 +2417,7 @@ export class AgentHost {
       await this.openSession(null);
     }
     await this.closeBackground(path);
+    await this.closeChatsHolding(path);
     await rm(path, { force: true });
     this.setPinned(path, false);
     emit({ type: "sessions_changed" });
@@ -2464,6 +2447,7 @@ export class AgentHost {
         await this.openSession(null);
       }
       await this.closeBackground(path);
+      await this.closeChatsHolding(path);
       await rm(path, { force: true });
       this.setPinned(path, false);
     }
@@ -2995,8 +2979,9 @@ export class AgentHost {
 
   /** Lets go of a conversation's session. */
   private release(conversation: Conversation, keepFiles = false): void {
-    // Cancels a goal turn that was about to start.
+    // Cancels a goal or research turn that was about to start.
     conversation.goal = null;
+    conversation.research = null;
     clearTimeout(conversation.memoryTimer ?? undefined);
     conversation.memoryTimer = null;
     conversation.unsubscribe();
@@ -3147,12 +3132,8 @@ export class AgentHost {
           Array.isArray(content) ? content : [],
           event.isError,
         );
-        this.noteResearchPages(
-          conversation,
-          event.toolName,
-          Array.isArray(content) ? content : [],
-          event.result?.details,
-        );
+        if (conversation.research)
+          this.noteOpenedPages(this.liveScope(conversation).research, event);
         break;
       }
     }
@@ -5746,7 +5727,11 @@ export class AgentHost {
     const channel = this.channelOf(chatKey);
     const existing = this.chats.get(chatKey);
     if (existing) {
-      if (existing.agentId === channel.agentId && existing.workspaceId === channel.workspaceId) {
+      if (
+        existing.agentId === channel.agentId &&
+        existing.workspaceId === channel.workspaceId &&
+        !this.deletedFiles.has(existing.session.sessionFile ?? "")
+      ) {
         // Edits to the agent's tools apply from the next turn, as in the window.
         this.applyActiveTools(
           existing.session,
@@ -5757,7 +5742,14 @@ export class AgentHost {
       this.closeChat(chatKey);
     }
     const chat = await this.openChat(chatKey, channel);
+    const file = chat.session.sessionFile;
     this.chats.set(chatKey, chat);
+    if (file && this.deletedFiles.has(file)) {
+      // Deleted while it was opening, and building the session may have written it again.
+      this.closeChat(chatKey);
+      rmSync(file, { force: true });
+      return this.chatSession(chatKey);
+    }
     this.chatUsed.set(chatKey, Date.now());
     this.chatSweep ??= setInterval(() => this.releaseIdleChats(), CHAT_SWEEP_MS).unref();
     return chat;
@@ -5799,11 +5791,8 @@ export class AgentHost {
         return chatAccess() === "owner" ? "all" : "self";
       },
       // Only the owner's own chat researches; its run lives on the chat for the duration of
-      // `runResearch`. Changes need no emit: a chat is not the window's conversation.
-      research: this.researchHost(
-        () => chat.research ?? null,
-        () => {},
-      ),
+      // `runResearch`.
+      research: this.chatResearchHost(chat),
     };
   }
 
@@ -5817,7 +5806,7 @@ export class AgentHost {
     const cwd = this.workspaceFor(workspace);
     const file = chatSessions.get(chatKey);
     let manager: SessionManager;
-    if (file && existsSync(file)) {
+    if (file && existsSync(file) && !this.deletedFiles.has(file)) {
       manager = SessionManager.open(file, paths.sessionDir);
       if (manager.getCwd() !== cwd) manager = SessionManager.open(file, paths.sessionDir, cwd);
     } else {
@@ -5879,6 +5868,9 @@ export class AgentHost {
           chat.toolCalls += 1;
           turn.hooks.onTool(describeToolCall(event.toolName, event.args ?? {}).title);
           break;
+        case "tool_execution_end":
+          this.noteOpenedPages(this.chatResearchHost(chat), event);
+          break;
       }
     } catch (error) {
       // A channel that fails to show progress must not break the turn.
@@ -5938,6 +5930,20 @@ export class AgentHost {
     for (const resolve of chat.pending) resolve(false);
     chat.pending.clear();
     for (const cancel of [...chat.cancelQuestions]) cancel();
+  }
+
+  /**
+   * Stops and releases every chat that has `file` open, so none of them writes a deleted
+   * conversation back; the chat's next message starts a new one.
+   */
+  private async closeChatsHolding(file: string): Promise<void> {
+    // Marked before any wait, so a queued or still-opening turn starts a new conversation.
+    this.deletedFiles.add(file);
+    for (const [chatKey, chat] of this.chats) {
+      if (chat.session.sessionFile !== file) continue;
+      await this.abortChat(chatKey);
+      this.closeChat(chatKey);
+    }
   }
 
   /** Releases the chat's session (the conversation stays on disk). */
@@ -6022,13 +6028,14 @@ export class AgentHost {
       chat.toolCalls = 0;
       await chat.session.prompt(question, {});
       await chat.session.waitForIdle();
-      while (
-        run.status === "active" &&
-        !run.stalled &&
-        !chat.stopped &&
-        run.turns < MAX_RESEARCH_TURNS[run.depth]
-      ) {
-        run.turns += 1;
+      let capped = false;
+      while (run.status === "active" && !chat.stopped) {
+        const next = settleResearchTurn(run, {
+          stopReason: lastReply(chat.session)?.stopReason,
+          toolCalls: chat.toolCalls,
+        });
+        capped = next === "turnCap";
+        if (next !== "continue") break;
         chat.toolCalls = 0;
         await chat.session.sendCustomMessage(
           {
@@ -6039,21 +6046,8 @@ export class AgentHost {
           { triggerTurn: true },
         );
         await chat.session.waitForIdle();
-        const outcome = researchOutcome({
-          stopReason: chat.stopped ? "aborted" : undefined,
-          toolCalls: chat.toolCalls,
-        });
-        if (outcome === "pause") {
-          run.status = "paused";
-          break;
-        }
-        if (outcome === "stall") {
-          run.stalled = true;
-          break;
-        }
       }
-      if (run.status === "active" && run.turns >= MAX_RESEARCH_TURNS[run.depth])
-        run.status = "paused";
+      if (chat.stopped && run.status === "active") run.status = "paused";
       // A finished run is recorded in the chat, so the next `/research` there can build on it.
       if (run.status === "done")
         chat.session.sessionManager.appendCustomEntry(RESEARCH_ENTRY_TYPE, researchEntry(run));
@@ -6070,11 +6064,16 @@ export class AgentHost {
               htmlName: run.htmlSaved ? run.report.html : null,
             }
           : null;
-      return {
-        text: chat.turn.done,
-        status: chat.stopped ? "aborted" : "done",
-        report,
-      };
+      const { status, error } = capped
+        ? {
+            status: "error" as const,
+            error: t("research.turnCap", { max: MAX_RESEARCH_TURNS[run.depth] }),
+          }
+        : turnResult(lastReply(chat.session), chat.stopped, {
+            failed: t("scheduler.errors.runFailed"),
+            noAnswer: t("scheduler.errors.noAnswer"),
+          });
+      return { text: chat.turn.done, status, error, report };
     } catch (error) {
       return {
         text: chat.turn.done,

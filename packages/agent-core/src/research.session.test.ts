@@ -19,7 +19,10 @@ import type {
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
 import { AgentHost } from "./index.ts";
 
-type Step = { tool: string; args: Record<string, unknown> } | { text: string };
+/** `hold` keeps the answer back until it resolves. */
+type Step = ({ tool: string; args: Record<string, unknown> } | { text: string }) & {
+  hold?: Promise<void>;
+};
 
 interface Request {
   tools: string[];
@@ -31,7 +34,7 @@ function modelServer(script: Step[], requests: Request[]): Server {
   return createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
-    request.on("end", () => {
+    request.on("end", async () => {
       const body = JSON.parse(Buffer.concat(chunks).toString()) as {
         tools?: { function: { name: string } }[];
         messages: { role: string; content: unknown }[];
@@ -59,7 +62,8 @@ function modelServer(script: Step[], requests: Request[]): Server {
             choices: [{ index: 0, delta, finish_reason: finish }],
           })}\n\n`,
         );
-      const step = (background ? undefined : script.shift()) ?? { text: "ok" };
+      const step: Step = (background ? undefined : script.shift()) ?? { text: "ok" };
+      await step.hold;
       send({ role: "assistant", content: "" });
       if ("tool" in step) {
         send({
@@ -444,4 +448,32 @@ test("a new run in the same conversation builds on the finished report", async (
   expect(later[0]?.system).toContain(first);
   expect(later[0]?.system).toContain("Earlier research");
   expect((await snapshot()).research?.question).toBe("Second");
+});
+
+test("leaving a conversation mid-turn pauses its run and starts no further turns", async () => {
+  const turn = Promise.withResolvers<void>();
+  script.push({ tool: "current_datetime", args: {}, hold: turn.promise }, { text: "Looked." });
+  await host.handle({
+    type: "set_research",
+    action: "start",
+    question: "Watch the clock",
+    depth: "standard",
+  });
+  await until(() => requests.length === 1);
+  const left = (await snapshot()).sessionPath as string;
+
+  await host.handle({ type: "new_chat" });
+  // Paused as soon as it is left, while the turn is still being answered.
+  await host.handle({ type: "open_session", path: left });
+  expect((await snapshot()).research?.status).toBe("paused");
+  await host.handle({ type: "new_chat" });
+  turn.resolve();
+  await until(async () => (await snapshot()).activity.running.length === 0);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  // The turn in flight finishes (the tool call, then the answer); nothing follows it.
+  expect(requests.length).toBe(2);
+  expect(events.filter((event) => event.type === "error")).toEqual([]);
+
+  await host.handle({ type: "open_session", path: left });
+  expect((await snapshot()).research?.status).toBe("paused");
 });

@@ -1,7 +1,7 @@
 # Use case: chat history management
 
 - Each conversation is a Pi session file (JSONL) in `<user-data>/sessions/`.
-- The sidebar groups saved conversations by workspace (collapsible, the built-in workspace first); inside each workspace they are listed by date. The `+` on a workspace starts a new chat there; the user opens, renames, or deletes chats from the list.
+- The sidebar groups saved conversations by workspace (collapsible, the built-in workspace first); inside each workspace they are listed by date. The `+` on a workspace starts a new chat there; the user opens, renames, or deletes chats from the list. Deleting a conversation that a Telegram or Zalo chat has open stops and closes it there too, and that chat’s next message starts a new one.
 - Titles are derived from the first message and cut to 80 characters (`sessionTitle` in `packages/agent-core/src/history.ts`).
 - Each conversation remembers its model, agent, and thinking level; opening it restores them (model only if still available; deleted agent → default agent).
 - `/new` and the sidebar's **New chat** start a new conversation in the open conversation's workspace; new chats use that workspace's agent when it sets one, else the last-picked one, and the last-picked thinking level (see `business-rules.md`).

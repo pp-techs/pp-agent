@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentSession } from "@earendil-works/pi-coding-agent";
@@ -206,6 +207,135 @@ test("deleting a conversation that is answering in the background stops it", asy
 
   await host.handle({ type: "delete_session", path: first });
   expect((await snapshot()).activity.running).toEqual([]);
+});
+
+/** Hooks of a chat turn in which nothing needs the person. */
+const chatHooks = {
+  onText: () => undefined,
+  onTool: () => undefined,
+  askApproval: async () => false,
+  askQuestion: async () => null,
+};
+
+const sayInChat = (text: string) =>
+  host.gateway.runTurn("telegram:42", { text, attachments: [] }, chatHooks);
+
+/** Pairing needs a live chat app; stand in for the account that owns `telegram:42`. */
+function pairChat(): void {
+  vi.spyOn(
+    host as unknown as { channelFor: (key: string) => unknown },
+    "channelFor",
+  ).mockReturnValue({
+    label: "Telegram",
+    summary: () => ({
+      ownerKey: "telegram:42",
+      agentId: DEFAULT_AGENT_ID,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+    }),
+  });
+}
+
+/** The saved conversation of the chat, as the window lists it. */
+async function chatConversation(): Promise<{ path: string; title: string }> {
+  const [current] = await host.gateway.listChatSessions("telegram:42");
+  const sessions = (await host.handle({ type: "list_sessions" })) as {
+    path: string;
+    title: string;
+  }[];
+  return sessions.find((session) => session.path.includes(current!.id))!;
+}
+
+test("deleting a chat's conversation closes it, so the chat cannot write it back", async () => {
+  pairChat();
+  model.release("hold-one");
+  await sayInChat("hold-one");
+  const { path } = await chatConversation();
+
+  await host.handle({ type: "delete_session", path });
+  model.release("hold-two");
+  expect(await sayInChat("hold-two")).toMatchObject({ status: "done", text: "reply hold-two" });
+
+  expect(existsSync(path)).toBe(false);
+  expect((await chatConversation()).path).not.toBe(path);
+});
+
+test("deleting a conversation a chat is answering stops the answer", async () => {
+  pairChat();
+  model.release("hold-one");
+  await sayInChat("hold-one");
+  const { path } = await chatConversation();
+  const answering = sayInChat("hold-slow");
+  await until(async () => (await readFile(path, "utf8")).includes("hold-slow"));
+
+  await host.handle({ type: "delete_session", path });
+  expect(await answering).toMatchObject({ status: "aborted" });
+  model.release("hold-slow");
+  expect(existsSync(path)).toBe(false);
+});
+
+test("a chat message waiting its turn starts a new conversation when its own is deleted", async () => {
+  pairChat();
+  model.release("hold-one");
+  await sayInChat("hold-one");
+  const { path } = await chatConversation();
+  const answering = sayInChat("hold-slow");
+  await until(async () => (await readFile(path, "utf8")).includes("hold-slow"));
+  model.release("hold-next");
+  const waiting = sayInChat("hold-next");
+
+  await host.handle({ type: "delete_session", path });
+  expect(await waiting).toMatchObject({ status: "done", text: "reply hold-next" });
+  await answering;
+  model.release("hold-slow");
+
+  expect(existsSync(path)).toBe(false);
+  expect((await chatConversation()).path).not.toBe(path);
+});
+
+test("a chat still opening a conversation when it is deleted does not write it back", async () => {
+  pairChat();
+  model.release("hold-one");
+  await sayInChat("hold-one");
+  const { path } = await chatConversation();
+  const [saved] = await host.gateway.listChatSessions("telegram:42");
+  // Leaving and resuming releases the live session, so the next message opens the file again.
+  await host.gateway.newConversation("telegram:42");
+  await host.gateway.resumeChatSession("telegram:42", saved!.id);
+  // Hold the opening between reading the file and the session being ready.
+  const ready = Promise.withResolvers<void>();
+  const opening = Promise.withResolvers<void>();
+  const internals = host as unknown as {
+    buildSession: (...args: unknown[]) => Promise<unknown>;
+  };
+  const build = internals.buildSession.bind(host);
+  vi.spyOn(internals, "buildSession").mockImplementationOnce(async (...args) => {
+    opening.resolve();
+    await ready.promise;
+    return build(...args);
+  });
+  model.release("hold-two");
+  const answering = sayInChat("hold-two");
+  await opening.promise;
+
+  await host.handle({ type: "delete_session", path });
+  ready.resolve();
+  expect(await answering).toMatchObject({ status: "done" });
+
+  expect(existsSync(path)).toBe(false);
+  expect((await chatConversation()).path).not.toBe(path);
+});
+
+test("clearing a workspace's sessions also closes the chat that holds one", async () => {
+  pairChat();
+  model.release("hold-one");
+  await sayInChat("hold-one");
+  const { path } = await chatConversation();
+
+  await host.handle({ type: "clear_sessions", workspaceId: DEFAULT_WORKSPACE_ID });
+  model.release("hold-two");
+  await sayInChat("hold-two");
+
+  expect(existsSync(path)).toBe(false);
 });
 
 test("a new chat is listed as soon as its first message is sent, and the list is told", async () => {

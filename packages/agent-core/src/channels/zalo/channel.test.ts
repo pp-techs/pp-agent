@@ -436,6 +436,22 @@ describe("approvals and questions by reply", () => {
     expect(results[1]).toBeNull();
   });
 
+  test("a plan that cannot be sent is not offered for confirmation", async () => {
+    const { api, gateway, channel } = setup();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    api.sendError = (text) =>
+      text.includes("Compare") ? new ZaloApiError("api", "too many requests") : null;
+    let answers: unknown = "unanswered";
+    gateway.handler = async (_input, hooks) => {
+      answers = await hooks.askQuestion({ ...questionRequest(), plan: "Compare three vendors." });
+      return { text: "done", status: "done" };
+    };
+    await channel.start();
+    api.push(textUpdate(1, "go"));
+    await vi.waitFor(() => expect(answers).toBeNull());
+    await vi.waitFor(() => expect(api.texts).toEqual(["done"]));
+  });
+
   test("/stop denies an open approval", async () => {
     const { api, gateway, channel } = setup();
     let decision: boolean | undefined;
