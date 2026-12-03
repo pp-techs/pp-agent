@@ -389,3 +389,59 @@ test("a clarifying question that reuses an id does not mispair the depth answer"
   // The depth picked on the plan card was applied, not the clarifying answer's label.
   expect(run?.depth).toBe("standard");
 });
+
+test("each helper's full findings are saved as notes next to the report", async () => {
+  script.push(
+    {
+      tool: "delegate_task",
+      args: { tasks: [{ task: "Find the market size", name: "Market size" }] },
+    },
+    { text: "The market is 42 billion VND in 2025 [1]." },
+    { tool: "research_report", args: { markdown: "# Report", final: true } },
+    { text: "Done." },
+  );
+  await host.handle({
+    type: "set_research",
+    action: "start",
+    question: "How big is the market?",
+    depth: "quick",
+  });
+  await until(async () => (await snapshot()).research?.status === "done");
+  const report = (await snapshot()).research?.report?.markdown ?? "";
+  const folder = report.replace(/\/report\.md$/, "");
+  const note = readFileSync(join(workspaceDir, folder, "notes", "01-market-size.md"), "utf8");
+  expect(note).toContain("Find the market size");
+  expect(note).toContain("42 billion VND");
+  // The lead's tool result points at the notes file.
+  expect(
+    requests.some((request) =>
+      request.messages.some((message) => message.includes(`${folder}/notes/01-market-size.md`)),
+    ),
+  ).toBe(true);
+});
+
+test("a new run in the same conversation builds on the finished report", async () => {
+  script.push(
+    { tool: "research_report", args: { markdown: "# First", final: true } },
+    { text: "Done." },
+  );
+  await host.handle({ type: "set_research", action: "start", question: "First", depth: "quick" });
+  await until(async () => (await snapshot()).research?.status === "done");
+  const first = (await snapshot()).research?.report?.markdown ?? "";
+  await settled();
+
+  // A finished run gives way to a new one, whose plan card asks whether to build on it.
+  script.push({ tool: "research_plan", args: { plan: "Plan 2" } }, { text: "Planned." });
+  const before = requests.length;
+  await host.handle({ type: "set_research", action: "start", question: "Second", depth: "quick" });
+  await settled();
+  const request = events.findLast((event) => event.type === "question_requested");
+  expect(
+    request?.type === "question_requested" &&
+      request.request.questions.map((question) => question.id),
+  ).toEqual(["earlier", "depth", "start"]);
+  const later = requests.slice(before);
+  expect(later[0]?.system).toContain(first);
+  expect(later[0]?.system).toContain("Earlier research");
+  expect((await snapshot()).research?.question).toBe("Second");
+});

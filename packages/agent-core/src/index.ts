@@ -49,6 +49,7 @@ import {
   type Question,
   type QuestionAnswer,
   type QuestionRequest,
+  BROWSER_RENDER_ACTION,
   type ResearchDepth,
   type ResearchReport,
   type ResearchSummary,
@@ -259,7 +260,7 @@ import { seedBuiltInSkills } from "./skills-builtin.ts";
 import { createDelegateTool, DELEGATE_TOOL } from "./subagent.ts";
 import { RunTracer, type SpanSink } from "./run-trace.ts";
 import { messageText } from "./one-shot.ts";
-import { WEB_FETCH_TOOL } from "./web/names.ts";
+import { WEB_FETCH_TOOL, WEB_SEARCH_TOOL } from "./web/names.ts";
 import {
   extractMemory,
   isRunSession,
@@ -316,6 +317,9 @@ import {
   addSources,
   createResearchTools,
   MAX_RESEARCH_TURNS,
+  type PreviousResearch,
+  previousOf,
+  readPreviousResearch,
   readResearch,
   RESEARCH_CONTINUE_TYPE,
   RESEARCH_ENTRY_TYPE,
@@ -326,6 +330,7 @@ import {
   researchSection,
   type ResearchHost,
   type ResearchState,
+  writeNotes,
 } from "./research.ts";
 import {
   createScheduleTool,
@@ -353,6 +358,7 @@ import {
 import { SessionInfoCache, type SavedSession } from "./session-info-cache.ts";
 import { ASK_TOOL, askSection, checkAnswers, createAskTool, type AskUser } from "./ask.ts";
 import { Transcript } from "./transcript.ts";
+import type { PageRenderer } from "./web/fetch.ts";
 import { createWebFetchTool, createWebSearchTool } from "./web/tools.ts";
 import { WebSearchService } from "./web/search.ts";
 
@@ -813,6 +819,16 @@ export class AgentHost {
   readonly service: ServiceControl;
   /** The window's side panel browser, for the agent's browser tool. */
   private readonly browser: BrowserBridge | undefined;
+  /**
+   * `web_fetch` loads script-built pages in the window's hidden browser (no sign-ins); null while
+   * no window offers a browser.
+   */
+  private readonly renderPage: PageRenderer = async (url, signal) => {
+    const bridge = this.browser;
+    if (!bridge?.available()) return null;
+    const result = await bridge.request({ action: BROWSER_RENDER_ACTION, url }, signal);
+    return { url: result.url ?? url, html: result.text };
+  };
   /** The window's cua-driver, for the agent's computer tool. */
   private readonly computer: ComputerBridge | undefined;
   /** The web app on the local network; the remote access commands call it. */
@@ -858,7 +874,7 @@ export class AgentHost {
         mkdirSync(dir, { recursive: true });
       // The library resolves its folder, so it is created after the folder exists.
       const skills = new SkillLibrary(skillsDir);
-      // Copy the skills that ship with the app (OfficeCLI's, skill-creator, deep-research), leaving anything the person edited.
+      // Copy the skills that ship with the app (OfficeCLI's, skill-creator), leaving anything the person edited.
       const builtIn = await seedBuiltInSkills(
         resourcePath("skills"),
         skillsDir,
@@ -1860,10 +1876,15 @@ export class AgentHost {
         if (!question) throw new Error(t("research.empty"));
         if (question.length > MAX_RESEARCH_QUESTION_LENGTH)
           throw new Error(t("research.tooLong", { max: MAX_RESEARCH_QUESTION_LENGTH }));
-        if (run) throw new Error(t("research.exists"));
+        // A finished run gives way to the new one, which can build on its report.
+        if (run && run.status !== "done") throw new Error(t("research.exists"));
         if (conversation.goal) throw new Error(t("research.goalRunning"));
         if (busy) throw new Error(t("conversations.waitForAnswer"));
         if (!this.currentModel()) throw new Error(t("models.noneChosen"));
+        const previous = this.existingPrevious(
+          conversation.session.sessionManager.getCwd(),
+          previousOf(run) ?? readPreviousResearch(conversation.session.sessionManager),
+        );
         conversation.research = {
           question,
           depth: command.depth,
@@ -1876,6 +1897,9 @@ export class AgentHost {
           report: null,
           htmlSaved: false,
           ownedFiles: [],
+          folder: null,
+          notes: [],
+          previous,
         };
         this.researchChanged(conversation);
         // The question is the first message; the agent carries on by itself after each turn.
@@ -1919,6 +1943,18 @@ export class AgentHost {
         }
         return;
     }
+  }
+
+  /** `previous` when its report is still in the workspace; a run cannot build on a deleted one. */
+  private existingPrevious(
+    cwd: string,
+    previous: PreviousResearch | null,
+  ): PreviousResearch | null {
+    if (!previous) return null;
+    if (!existsSync(join(cwd, previous.report))) return null;
+    return previous.notes && !existsSync(join(cwd, previous.notes))
+      ? { ...previous, notes: null }
+      : previous;
   }
 
   /** The saved report text of the open conversation's research run, for clients with no workspace. */
@@ -2122,6 +2158,13 @@ export class AgentHost {
         if (run && run.status !== "done") {
           run.status = "done";
           run.phase = "done";
+          changed();
+        }
+      },
+      forgetPrevious: () => {
+        const run = getState();
+        if (run?.previous) {
+          run.previous = null;
           changed();
         }
       },
@@ -2718,7 +2761,7 @@ export class AgentHost {
       currentDateTimeTool,
       createReadDocumentTool(cwd),
       createWebSearchTool(webSearch),
-      createWebFetchTool(),
+      createWebFetchTool(this.renderPage),
       createBrowserTool(this.browser, () => sessionManager.getSessionFile()),
       createComputerTool(this.computer, this.computerAppNames),
       ...createOfficeTools({
@@ -2811,7 +2854,9 @@ export class AgentHost {
         createTodoTool(),
         ...(scope.goal ? [createGoalTool(scope.goal)] : []),
         ...(scope.research && scope.askUser
-          ? createResearchTools(cwd, scope.research, scope.askUser)
+          ? createResearchTools(cwd, scope.research, scope.askUser, () =>
+              this.helpersHaveWeb(scope) ? null : t("research.noHelperWeb"),
+            )
           : []),
         ...(scope.askUser ? [createAskTool(scope.askUser)] : []),
         // Like ask_user, only where a person is present: a scheduled run cannot create tasks or edit skills.
@@ -2848,6 +2893,14 @@ export class AgentHost {
             this.skillsTrusted(cwd) ? [skills.dir, workspaceSkillsDir(cwd)] : [skills.dir],
           disabledSkills: () => settings.get().disabledSkills,
           trace: () => scope.trace?.(),
+          // While a research run is active, every helper's full findings go to the run's notes.
+          keepNotes: (helpers) => {
+            const run = scope.research?.current();
+            if (run?.status !== "active") return null;
+            const paths = writeNotes(cwd, run, helpers);
+            if (paths.some(Boolean)) scope.research?.markChanged();
+            return paths;
+          },
         }),
       ],
       resourceLoader,
@@ -3583,6 +3636,17 @@ export class AgentHost {
   }
 
   /**
+   * Whether `delegate_task` helpers of this scope can search and read the web: both tools run
+   * without asking under the settings and the scope's agent allows them.
+   */
+  private helpersHaveWeb(scope: SessionScope): boolean {
+    const settings = this.services?.settings.get();
+    if (!settings) return true;
+    const tools = helperTools(settings, scope.agent().tools);
+    return tools.includes(WEB_SEARCH_TOOL) && tools.includes(WEB_FETCH_TOOL);
+  }
+
+  /**
    * Extension of a session's agent: connects its MCP servers and adds its rules to the system
    * prompt (read on every prompt, so edits apply from the next message). A scope with a
    * `systemNote` (headless run) adds it as well.
@@ -3638,7 +3702,9 @@ export class AgentHost {
         const goal = goalSection(scope.goal?.current() ?? null);
         if (goal) sections.goal = goal;
         else delete sections.goal;
-        const research = researchSection(scope.research?.current() ?? null);
+        const research = researchSection(scope.research?.current() ?? null, {
+          helperWeb: this.helpersHaveWeb(scope),
+        });
         if (research) sections.research = research;
         else delete sections.research;
         const visual = visualSection(scope.surface.kind);
@@ -5920,6 +5986,12 @@ export class AgentHost {
       report: null,
       htmlSaved: false,
       ownedFiles: [],
+      folder: null,
+      notes: [],
+      previous: this.existingPrevious(
+        chat.session.sessionManager.getCwd(),
+        readPreviousResearch(chat.session.sessionManager),
+      ),
     };
     chat.research = run;
     chat.stopped = false;
@@ -5963,6 +6035,9 @@ export class AgentHost {
       }
       if (run.status === "active" && run.turns >= MAX_RESEARCH_TURNS[run.depth])
         run.status = "paused";
+      // A finished run is recorded in the chat, so the next `/research` there can build on it.
+      if (run.status === "done")
+        chat.session.sessionManager.appendCustomEntry(RESEARCH_ENTRY_TYPE, researchEntry(run));
       const { chatSessions } = this.requireServices();
       const file = chat.session.sessionFile;
       if (file && existsSync(file)) chatSessions.set(chatKey, file);

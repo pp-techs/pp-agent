@@ -276,6 +276,9 @@ export class BrowserAutomation {
         if (text.length > EVAL_CHARS) text = `${text.slice(0, EVAL_CHARS)}\n[Result cut short.]`;
         return { text };
       }
+      // Handled by the hidden renderer (`render.ts`), never in the person's tabs.
+      case "render":
+        throw new Error("render is not a tab action.");
       default: {
         const unknown: never = request.action;
         throw new Error(`Unknown browser action ${String(unknown)}.`);

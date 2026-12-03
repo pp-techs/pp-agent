@@ -150,6 +150,7 @@
     "nothingToResume": "Không có mục tiêu nào đang tạm dừng để tiếp tục."
   },
   "research": {
+    "noHelperWeb": "Helper không truy cập được web: tìm kiếm web hoặc mở trang web chưa được đặt chạy không cần hỏi trong Cài đặt › Công cụ (hoặc agent này không cho phép). Nghiên cứu sẽ chậm hơn và có thể chỉ dựa vào file của bạn.",
     "empty": "Hãy nhập câu hỏi cần nghiên cứu.",
     "tooLong": "Câu hỏi quá dài (tối đa {{max}} ký tự).",
     "exists": "Cuộc trò chuyện này đã có một lần nghiên cứu. Hãy xóa lần đó trước.",

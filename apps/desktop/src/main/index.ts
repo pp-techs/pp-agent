@@ -7,6 +7,7 @@ import {
   type AgentEvent,
   type AgentSnapshot,
   ARTIFACT_FRAME_URL,
+  BROWSER_RENDER_ACTION,
   EXPORT_FORMATS,
   IPC,
   type RendererReport,
@@ -32,6 +33,7 @@ import {
 import { initI18n, translator } from "./i18n.ts";
 import { createNotifier, type Notifier } from "./notifications.ts";
 import { chromeUserAgent } from "./browser/address.ts";
+import { PageRenderer } from "./browser/render.ts";
 import { ComputerHost } from "./computer/host.ts";
 import { createSidePanel } from "./panel/ipc.ts";
 import { restrictPermissions } from "./permissions.ts";
@@ -203,6 +205,9 @@ function artifactLibPath(name: string): string {
 registerArtifactScheme();
 
 /** cua-driver for the agent's computer tool; it runs as a child of this process (see ComputerHost). */
+/** Loads script-built pages for `web_fetch` in a hidden window with no sign-ins. */
+const pageRenderer = new PageRenderer();
+
 const computer = new ComputerHost({
   resourcesDir: RESOURCES_DIR,
   userDataDir: USER_DATA_DIR,
@@ -237,6 +242,11 @@ const daemon = new DaemonClient({
   },
   onBrowserRequest(request) {
     if (!window) return Promise.reject(new Error("The PP Agent window is closed."));
+    // `web_fetch` loading a script-built page: a hidden window, never the person's tabs.
+    if (request.action === BROWSER_RENDER_ACTION) {
+      if (!request.url) return Promise.reject(new Error("render needs url."));
+      return pageRenderer.render(request.url);
+    }
     return sidePanel.runBrowserRequest(request);
   },
   onComputerRequest(request, signal) {

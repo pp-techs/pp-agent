@@ -72,7 +72,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 25_000;
 
-interface RawResponse {
+export interface RawResponse {
   url: URL;
   status: number;
   contentType: string;
@@ -257,13 +257,123 @@ export interface FetchedPage {
   /** Page text as Markdown (or plain text). */
   text: string;
   clipped: boolean;
+  /** The text came from a browser that ran the page's scripts. */
+  rendered?: boolean;
+  /** Something the model should know about how the page was read. */
+  note?: string;
 }
 
-/** Opens a public web page and returns its text. Refuses private-network addresses. */
-export async function fetchPage(input: string, signal?: AbortSignal): Promise<FetchedPage> {
-  const response = await fetchGuarded(input, signal);
-  if (response.status < 200 || response.status >= 300)
+/**
+ * Loads a page in a browser that runs its scripts (no sign-ins) and returns its HTML; null when
+ * no such browser is available right now. Rejects when the page cannot be loaded.
+ */
+export type PageRenderer = (
+  url: string,
+  signal?: AbortSignal,
+) => Promise<{ url: string; html: string } | null>;
+
+/** Readable text shorter than this, on a page with scripts, is likely an app shell. */
+const SHELL_TEXT = 600;
+/** Statuses a bot check or a script-only page often answers with; a real browser may get through. */
+const RENDER_STATUSES = new Set([401, 403, 429, 503]);
+
+/**
+ * Whether a page looks like the empty shell of a single-page app: it has scripts and almost no
+ * readable text (headings, links and Markdown marks aside).
+ */
+export function looksLikeAppShell(html: string, text: string): boolean {
+  return /<script\b/i.test(html) && nearlyEmpty(text);
+}
+
+/** Readable text (headings, links and Markdown marks aside) shorter than an article's opening. */
+function nearlyEmpty(text: string): boolean {
+  const words = text
+    .replace(/[#*_`>|[\]()!-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.length < SHELL_TEXT;
+}
+
+const RENDER_UNAVAILABLE =
+  "This page seems to need its scripts to show its content, but no browser to run them is available right now (the PP Agent window is closed). This is the page without them.";
+
+/** The page as a browser with scripts sees it; null when that is not possible (with why). */
+async function renderPage(
+  render: PageRenderer,
+  url: string,
+  signal: AbortSignal | undefined,
+): Promise<{ page: FetchedPage | null; note?: string }> {
+  try {
+    const result = await render(url, signal);
+    if (!result) return { page: null, note: RENDER_UNAVAILABLE };
+    return {
+      page: {
+        url: result.url || url,
+        contentType: "text/html",
+        text: await htmlToText(result.html, signal),
+        clipped: false,
+        rendered: true,
+      },
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      page: null,
+      note: `Loading the page in a browser with scripts failed (${error instanceof Error ? error.message : String(error)}); this is the page without them.`,
+    };
+  }
+}
+
+export interface FetchOptions {
+  /** Runs the page's scripts when the plain download is an app shell or a bot check. */
+  render?: PageRenderer;
+  /** Render first, whatever the plain download looks like. */
+  forceRender?: boolean;
+}
+
+/**
+ * Opens a public web page and returns its text. Refuses private-network addresses. With a renderer,
+ * a page that comes back as an empty app shell or a bot check is loaded again in a browser that
+ * runs its scripts, and the richer text wins.
+ */
+export async function fetchPage(
+  input: string,
+  signal?: AbortSignal,
+  options: FetchOptions = {},
+): Promise<FetchedPage> {
+  const { render } = options;
+  let note: string | undefined;
+  if (render && options.forceRender) {
+    const rendered = await renderPage(render, parseTarget(input).href, signal);
+    if (rendered.page) return rendered.page;
+    note = rendered.note;
+  }
+  const page = await fetchPlain(input, signal, render && !options.forceRender ? render : undefined);
+  return note ? { ...page, note: page.note ? `${note} ${page.note}` : note } : page;
+}
+
+async function fetchPlain(
+  input: string,
+  signal: AbortSignal | undefined,
+  render: PageRenderer | undefined,
+): Promise<FetchedPage> {
+  return readResponse(await fetchGuarded(input, signal), signal, render);
+}
+
+/** The text of a downloaded page; with `render`, an app shell or a bot check is rendered instead. */
+export async function readResponse(
+  response: RawResponse,
+  signal: AbortSignal | undefined,
+  render: PageRenderer | undefined,
+): Promise<FetchedPage> {
+  if (response.status < 200 || response.status >= 300) {
+    // A bot check or a page that answers only browsers: a real browser may get through.
+    if (render && RENDER_STATUSES.has(response.status)) {
+      const rendered = await renderPage(render, response.url.href, signal);
+      if (rendered.page && !nearlyEmpty(rendered.page.text)) return rendered.page;
+    }
     throw new Error(`The page answered with status ${response.status}.`);
+  }
   const url = response.url.href;
   const base = { url, contentType: response.contentType, clipped: response.clipped };
   const office = officeType(response);
@@ -280,7 +390,14 @@ export async function fetchPage(input: string, signal?: AbortSignal): Promise<Fe
   const body = decode(response.body, response.contentType);
   const looksHtml =
     type === "text/html" || type === "application/xhtml+xml" || /^\s*<(!doctype|html)/i.test(body);
-  if (looksHtml) return { ...base, text: await htmlToText(body, signal) };
+  if (looksHtml) {
+    const text = await htmlToText(body, signal);
+    if (!render || !looksLikeAppShell(body, text)) return { ...base, text };
+    const rendered = await renderPage(render, url, signal);
+    if (rendered.page && rendered.page.text.trim().length > text.trim().length)
+      return rendered.page;
+    return { ...base, text, ...(rendered.note ? { note: rendered.note } : {}) };
+  }
   if (type.startsWith("text/") || type.includes("json") || type.includes("xml") || type === "")
     return { ...base, text: body };
   throw new Error(`Pages of type ${type} cannot be read.`);

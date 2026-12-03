@@ -150,6 +150,7 @@
     "nothingToResume": "There is no paused goal to resume."
   },
   "research": {
+    "noHelperWeb": "Helpers have no web access: web search or web pages are not set to run without asking in Settings › Tools (or this agent does not allow them). The research will be slower and may rely on your files only.",
     "empty": "Write the question to research.",
     "tooLong": "The question is too long (at most {{max}} characters).",
     "exists": "This conversation already has a research run. Clear it first.",

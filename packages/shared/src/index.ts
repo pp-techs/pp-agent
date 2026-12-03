@@ -1693,8 +1693,8 @@ export interface AgentCommandMap {
    * Research run of the open conversation: `start` begins researching the question at a depth (the
    * agent plans, asks the person to confirm the plan, then works in rounds until it has saved the
    * report); `pause`, `resume` and `clear` work as for a goal. Refused while the conversation is
-   * answering (except `pause` and `clear`) or, for `start`, when it already has a research run
-   * or a goal.
+   * answering (except `pause` and `clear`) or, for `start`, when it has an unfinished research
+   * run or a goal; a finished run gives way to the new one, which can build on its report.
    */
   set_research: {
     params:
@@ -2054,9 +2054,16 @@ export const BROWSER_TOOL_ACTIONS = [
 ] as const;
 export type BrowserToolAction = (typeof BROWSER_TOOL_ACTIONS)[number];
 
-/** One call of the `browser` tool, as the daemon hands it to the window. */
+/**
+ * Not a `browser` tool action: `web_fetch` asks the window to load `url` in a hidden browser with
+ * no sign-ins (so the page's scripts run) and answers with its HTML in `text` and the final
+ * address in `url`. It never touches the person's tabs or profiles.
+ */
+export const BROWSER_RENDER_ACTION = "render";
+
+/** One call of the `browser` tool (or a `render` for `web_fetch`), as the daemon hands it to the window. */
 export interface BrowserRequest {
-  action: BrowserToolAction;
+  action: BrowserToolAction | typeof BROWSER_RENDER_ACTION;
   tab?: string;
   /**
    * The conversation that calls (its session file, "" without one): the tool sees only the tabs of
@@ -2092,6 +2099,8 @@ export interface BrowserRequest {
 /** What the tool returns to the model: page text (untrusted web content) and maybe an image. */
 export interface BrowserResult {
   text: string;
+  /** `render`: the address the page ended on, after redirects. */
+  url?: string;
   /** Base64 image for `screenshot`. */
   image?: string;
   imageType?: "image/png" | "image/jpeg";

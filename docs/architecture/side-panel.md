@@ -130,3 +130,7 @@ sequenceDiagram
 - `DAEMON_PROTOCOL` became 3 for these frames (4 with the `computer_*` frames of [computer use](computer-use.md), 5 with `BrowserRequest.session`), so an app replaces an older daemon (also in development, where versions match).
 
 `browser/driver.ts` still declares `BrowserDriver`, the tab and cookie surface a second, headless browser needs.
+
+## Rendering pages for `web_fetch`
+
+`web_fetch` sends a `browser_request` with the internal action `render` when a page is an empty app shell or a bot check. The main process answers it with `PageRenderer` (`browser/render.ts`), not the side panel: a hidden `BrowserWindow` in the in-memory `pp-render` partition (no profiles, sign-ins or tabs the person sees; storage cleared whenever no render runs), with every permission refused, downloads and popups blocked, every http(s) request checked by `isPrivateTarget`, and at most 3 pages at once. It returns the page's HTML after its text stops growing (or 8 s) and the address it ended on.

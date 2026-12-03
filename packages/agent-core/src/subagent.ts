@@ -227,7 +227,19 @@ export interface DelegateToolOptions {
   disabledSkills?: () => readonly string[];
   /** The run trace of the calling conversation, if it keeps one (the Run tab). */
   trace?: () => SpanSink | undefined;
+  /**
+   * Keeps each helper's full summary (before it is cut to the shared budget) somewhere the caller
+   * can read it later, such as a research run's notes. Returns one path per helper (null when that
+   * one was not kept), or null when nothing is kept.
+   */
+  keepNotes?: (
+    helpers: { label: string; task: string; text: string | null }[],
+  ) => (string | null)[] | null;
 }
+
+/** Thinking levels a task may ask for; helpers think `off` unless the task asks for more. */
+export const HELPER_THINKING_LEVELS = ["off", "low", "medium", "high"] as const;
+export type HelperThinking = (typeof HELPER_THINKING_LEVELS)[number];
 
 /** What one sub agent runs with. */
 interface HelperSpec {
@@ -238,6 +250,7 @@ interface HelperSpec {
   tools: string[];
   outputSchema: JsonSchema | null;
   skills: readonly string[] | null | undefined;
+  thinking: HelperThinking;
 }
 
 type HelperLimit = "calls" | "turns" | "time" | "stalled";
@@ -295,7 +308,7 @@ async function runHelper(
     agentDir: options.agentDir,
     modelRuntime: options.runtime,
     model: spec.model,
-    thinkingLevel: "off",
+    thinkingLevel: spec.thinking,
     tools: [...allowed],
     customTools: options.customTools.filter((tool) => allowed.has(tool.name)),
     resourceLoader,
@@ -502,6 +515,15 @@ export function createDelegateTool(options: DelegateToolOptions) {
                 "Optional JSON Schema object that the helper's final JSON answer must validate against",
             }),
           ),
+          thinking: Type.Optional(
+            Type.Union(
+              HELPER_THINKING_LEVELS.map((level) => Type.Literal(level)),
+              {
+                description:
+                  "How much the sub agent reasons before answering; leave empty (off) for search and lookup, use medium for critique or judgement",
+              },
+            ),
+          ),
         }),
         { minItems: 1, maxItems: MAX_PARALLEL_TASKS },
       ),
@@ -547,6 +569,7 @@ export function createDelegateTool(options: DelegateToolOptions) {
             : options.allowedTools(),
           outputSchema,
           skills: agent?.skills,
+          thinking: item.thinking ?? "off",
         };
       });
 
@@ -616,18 +639,40 @@ export function createDelegateTool(options: DelegateToolOptions) {
         : specs.reduce((sum, spec) => sum + `## ${spec.label}\n`.length, 0) +
           2 * (specs.length - 1);
       const perSummary = Math.max(0, Math.floor((MAX_RESULT_CHARS - framing) / specs.length));
-      const sections = settled.map((result, index) => {
-        const spec = specs[index];
-        const raw =
+      const scrubbedAll = settled.map((result) =>
+        redactSecrets(
           result.status === "fulfilled"
             ? result.value
-            : `The helper failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`;
-        const scrubbed = redactSecrets(raw);
+            : `The helper failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+        ),
+      );
+      // The full summaries are kept before the cut, so nothing a helper found is lost to the budget.
+      let notes: (string | null)[] | null = null;
+      try {
+        notes =
+          options.keepNotes?.(
+            specs.map((spec, index) => ({
+              label: spec.label,
+              task: spec.task,
+              text: settled[index]?.status === "fulfilled" ? (scrubbedAll[index] ?? "") : null,
+            })),
+          ) ?? null;
+      } catch {
+        notes = null;
+      }
+      const sections = settled.map((result, index) => {
+        const spec = specs[index];
+        const scrubbed = scrubbedAll[index] ?? "";
+        const note = notes?.[index];
+        const pointer = note ? `\n\n(Full notes: ${note})` : "";
         let body: string;
         if (result.status === "fulfilled" && spec?.outputSchema && scrubbed.length > perSummary) {
           body = `The helper failed: validated JSON output (${scrubbed.length} chars) exceeded the ${perSummary}-character budget.`;
+        } else if (pointer && scrubbed.length + pointer.length > perSummary) {
+          const room = Math.max(0, perSummary - pointer.length - 1);
+          body = `${scrubbed.slice(0, room)}…${pointer}`.slice(0, perSummary);
         } else {
-          body = scrubbed.slice(0, perSummary);
+          body = `${scrubbed}${pointer}`.slice(0, perSummary);
         }
         return single ? body : `## ${spec?.label}\n${body}`;
       });

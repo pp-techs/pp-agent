@@ -7,7 +7,15 @@ import { mkdtemp, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ResearchState } from "./research.ts";
-import { reportNames, writeReport } from "./research.ts";
+import {
+  MAX_RESEARCH_TURNS,
+  previousOf,
+  reportNames,
+  researchContinuation,
+  researchSection,
+  writeNotes,
+  writeReport,
+} from "./research.ts";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const folders: string[] = [];
@@ -87,3 +95,53 @@ test.skipIf(process.platform === "win32")(
     ).toThrow(/not inside the workspace/);
   },
 );
+
+test("saves helper notes in the run's folder, numbered, and the report joins them", async () => {
+  const dir = await workspace();
+  const run = state({ phase: "researching" });
+  const paths = writeNotes(dir, run, [
+    { label: "Market size", task: "Find the size", text: "42 billion [1]" },
+    { label: "Helper 2", task: "Find rivals", text: null },
+    { label: "Rivals!", task: "Find rivals", text: "Three rivals" },
+  ]);
+  expect(paths[0]).toMatch(/^research\/[^/]+\/notes\/01-market-size\.md$/);
+  expect(paths[1]).toBeNull();
+  expect(paths[2]).toMatch(/\/notes\/02-rivals\.md$/);
+  expect(readFileSync(join(dir, paths[0] ?? ""), "utf8")).toContain("Find the size");
+  expect(run.notes).toEqual([paths[0], paths[2]]);
+
+  // The report goes into the folder the notes took.
+  const report = writeReport(dir, run, "# Report", null);
+  expect(report.markdown).toBe(`${run.folder}/report.md`);
+
+  run.status = "done";
+  expect(previousOf(run)).toEqual({
+    question: run.question,
+    report: report.markdown,
+    notes: `${run.folder}/notes`,
+  });
+});
+
+test("the continuation tells the agent to save the report when turns run out", () => {
+  const run = state({ depth: "standard", phase: "researching", turns: 10 });
+  expect(researchContinuation(run)).not.toContain("Stop researching");
+  run.turns = MAX_RESEARCH_TURNS.standard - 5;
+  expect(researchContinuation(run)).toContain("Stop researching now");
+  expect(researchContinuation(run)).toContain("final: true");
+});
+
+test("the prompt names the earlier report a run builds on, and only then", () => {
+  const run = state({ status: "active", phase: "planning" });
+  expect(researchSection(run)).not.toContain("Earlier research");
+  run.previous = { question: "Old", report: "research/old/report.md", notes: "research/old/notes" };
+  const section = researchSection(run) ?? "";
+  expect(section).toContain("research/old/report.md");
+  expect(section).toContain("research/old/notes/");
+  expect(section).not.toContain("8 helpers");
+});
+
+test("the prompt warns when helpers cannot reach the web", () => {
+  const run = state({ status: "active", phase: "planning" });
+  expect(researchSection(run, { helperWeb: true })).not.toContain("no web access");
+  expect(researchSection(run, { helperWeb: false })).toContain("Helpers have no web access");
+});
