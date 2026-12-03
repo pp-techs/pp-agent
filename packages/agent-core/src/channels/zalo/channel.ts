@@ -704,7 +704,15 @@ export class ZaloChannel {
     chatId: string,
     request: QuestionRequest,
   ): Promise<QuestionAnswer[] | null> {
-    if (request.plan?.trim()) await this.sendPlain(chatId, request.plan);
+    if (request.plan?.trim()) {
+      try {
+        await this.sendChunks(chatId, request.plan);
+      } catch (error) {
+        // Confirming a plan the person could not read would be a blind yes: skip instead.
+        console.warn("[zalo] The plan could not be sent:", (error as Error).message);
+        return null;
+      }
+    }
     return this.prompts.askQuestions(chatId, request);
   }
 
@@ -764,9 +772,13 @@ export class ZaloChannel {
   private async sendPlain(chatId: string, text: string): Promise<void> {
     if (text.trim() === "") return;
     try {
-      for (const chunk of splitText(text, MESSAGE_LIMIT)) await this.api.sendMessage(chatId, chunk);
+      await this.sendChunks(chatId, text);
     } catch (error) {
       console.warn("[zalo] A message could not be sent:", (error as Error).message);
     }
+  }
+
+  private async sendChunks(chatId: string, text: string): Promise<void> {
+    for (const chunk of splitText(text, MESSAGE_LIMIT)) await this.api.sendMessage(chatId, chunk);
   }
 }

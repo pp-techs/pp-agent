@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 import { defineTool, type SessionManager } from "@earendil-works/pi-coding-agent";
 import {
+  DELEGATE_TASK_TOOL,
   type Question,
   type QuestionAnswer,
   type ResearchDepth,
@@ -23,6 +24,7 @@ import {
 import { Type } from "typebox";
 import { checkQuestions } from "./ask.ts";
 import { RESEARCH_GUIDES, type ResearchGuideTopic } from "./research-guides.ts";
+import { WEB_FETCH_TOOL } from "./web/names.ts";
 
 export const RESEARCH_PLAN_TOOL = "research_plan";
 export const RESEARCH_SOURCES_TOOL = "research_sources";
@@ -141,6 +143,63 @@ export function researchOutcome(turn: {
 }): ResearchOutcome {
   if (turn.stopReason === "aborted" || turn.stopReason === "error") return "pause";
   return turn.toolCalls === 0 ? "stall" : "continue";
+}
+
+/**
+ * Counts a settled turn and pauses or stalls the run accordingly; only `continue` starts another
+ * turn. The window and a chat both settle here, so their rules cannot drift apart.
+ */
+export function settleResearchTurn(
+  run: ResearchState,
+  turn: { stopReason: string | undefined; toolCalls: number },
+): ResearchOutcome | "turnCap" {
+  run.turns += 1;
+  const outcome = researchOutcome(turn);
+  if (outcome === "pause") run.status = "paused";
+  else if (outcome === "stall") run.stalled = true;
+  else if (run.turns >= MAX_RESEARCH_TURNS[run.depth]) {
+    run.status = "paused";
+    return "turnCap";
+  }
+  return outcome;
+}
+
+/**
+ * The web pages a tool result shows were opened: the lead's own `web_fetch` results and the pages
+ * its helpers visited (reported in `delegate_task`'s `details.helpers[].steps`). Only their count
+ * is shown; the sources a report cites come from `research_sources`.
+ */
+export function openedPages(
+  toolName: string | undefined,
+  content: unknown[],
+  details: unknown,
+): string[] {
+  const urls: string[] = [];
+  if (toolName === WEB_FETCH_TOOL) {
+    const text = content
+      .map((part) => (part && typeof part === "object" && "text" in part ? part.text : ""))
+      .join("\n");
+    for (const match of text.matchAll(/<web_page\s+url="([^"]+)"/g)) urls.push(match[1]!);
+  } else if (toolName === DELEGATE_TASK_TOOL) {
+    const helpers =
+      details && typeof details === "object" && "helpers" in details ? details.helpers : undefined;
+    if (!Array.isArray(helpers)) return urls;
+    for (const helper of helpers) {
+      const steps =
+        helper && typeof helper === "object" && "steps" in helper ? helper.steps : undefined;
+      if (!Array.isArray(steps)) continue;
+      for (const step of steps) {
+        if (
+          step &&
+          typeof step === "object" &&
+          step.tool === WEB_FETCH_TOOL &&
+          typeof step.target === "string"
+        )
+          urls.push(step.target);
+      }
+    }
+  }
+  return urls;
 }
 
 /** Turns the run has left before the host pauses it. */
