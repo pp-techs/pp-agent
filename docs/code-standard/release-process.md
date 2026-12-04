@@ -62,6 +62,22 @@ Development runs (`app.isPackaged` false) never check.
 - **Secret `UPDATE_SIGNING_KEY`:** the Ed25519 key that signs the update feeds ([Update feed signing](#update-feed-signing)). `publish` fails without it, because installed apps refuse a feed they cannot verify.
 - Because the Version Packages PR is opened with `GITHUB_TOKEN`, CI does not run on it; `verify` re-checks the merged commit.
 
+## Google connectors
+
+The `package` job builds the renderer with the Google OAuth client from two optional repository secrets. Without them the release still builds, with the Google connectors hidden.
+
+| Secret                       | What it is                                       |
+| ---------------------------- | ------------------------------------------------ |
+| `GOOGLE_OAUTH_CLIENT_ID`     | Client ID of the Google “Web application” client |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret of the same client                 |
+
+```bash
+gh secret set GOOGLE_OAUTH_CLIENT_ID      # paste the value when asked
+gh secret set GOOGLE_OAUTH_CLIENT_SECRET
+```
+
+Both values end up inside the published installers, where anyone can read them, so neither is confidential. Set up the client as [Build and packaging](../architecture/build-and-packaging.md) describes.
+
 ## Code signing
 
 Signing is optional and driven by repository secrets (Settings → Secrets and variables → Actions). The `package` job forwards them to electron-builder; empty secrets are unset first. Without any secret the release still builds: macOS apps are ad-hoc signed (no hardened runtime, not notarized) and Windows installers are unsigned, so users see Gatekeeper and SmartScreen warnings (the README explains how to open the app). Forks and local builds need nothing.

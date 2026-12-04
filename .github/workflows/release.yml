@@ -210,7 +210,12 @@ jobs:
           node-version-file: .node-version
           cache: true
 
+      # The Google connectors are offered only by a build that has a Google client. Without these
+      # secrets the release builds as before, with the Google cards hidden.
       - name: Build renderer and desktop bundles
+        env:
+          VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          VITE_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: vp run -r build
 
       - name: Make installers
