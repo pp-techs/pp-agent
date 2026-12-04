@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.43.0] — 2026-12-04
+
+Settings › Plugins › Packs adds plugins made for Claude from a public GitHub repository: their skills, their commands and their web connections. Hooks, helper agents and programs a plugin would run on your computer are not added.
+
+A connector that fails now says what happened in plain words, with a Copy diagnostics button for support. Secrets, email addresses and user names are removed from what it copies.
+
+Tidy the Connectors screen: the category tabs no longer scroll up and down, and adding a custom connector sits beside the list title.
+
+Google connectors stay signed in instead of asking again about every hour. Sign in once more to an account you had already connected.
+
+The Settings window is larger.
+
+Plugins with very long names install without hanging, removing a plugin keeps a skill you made with the same name, a plugin's own files are readable by its skills, and open chats pick up plugin changes. Copied diagnostics also remove short passwords and the service's address.
+
+Choose where each plugin is used: everywhere, with certain agents, or in certain workspaces.
+
+Background moves into Settings › Advanced, which is split into Background, Tools and System tabs. General and Models are split into tabs too (the default model moves to Models › Defaults), and every Settings page now follows the same layout: the page name lives in the breadcrumb, page tabs are underlined and stay at the top, and pages opened from a list share one header with the way back.
+
+Agent and workspace settings are split into tabs (General, Instructions, Abilities, Memory), and Settings › Plugins uses the same tabs, with Save always at the top of an editor and a warning before leaving unsaved changes. Long lists show the first few with "Show more" and a search box, and agent and workspace cards say what each one uses.
+
+Settings is simpler: Connectors, Skills and plugin packs are now three tabs under Plugins, and Tools moved into Advanced.
+
+Signing in shows PP Agent's logo and name instead of Pi's on services that read the app's details from its website. A service you had already connected keeps the old name until you sign out of it and sign in again.
+
 ## [0.42.0] — 2026-12-04
 
 Connectors has two new cards: Canva, and Metabase for your company's own Metabase address.

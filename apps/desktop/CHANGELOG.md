@@ -1,5 +1,24 @@
 # @workspace/desktop
 
+## 0.43.0
+
+### Minor Changes
+
+- df924d7: Settings › Plugins › Packs adds plugins made for Claude from a public GitHub repository: their skills, their commands and their web connections. Hooks, helper agents and programs a plugin would run on your computer are not added.
+- df924d7: A connector that fails now says what happened in plain words, with a Copy diagnostics button for support. Secrets, email addresses and user names are removed from what it copies.
+- df924d7: Choose where each plugin is used: everywhere, with certain agents, or in certain workspaces.
+- df924d7: Background moves into Settings › Advanced, which is split into Background, Tools and System tabs. General and Models are split into tabs too (the default model moves to Models › Defaults), and every Settings page now follows the same layout: the page name lives in the breadcrumb, page tabs are underlined and stay at the top, and pages opened from a list share one header with the way back.
+- df924d7: Agent and workspace settings are split into tabs (General, Instructions, Abilities, Memory), and Settings › Plugins uses the same tabs, with Save always at the top of an editor and a warning before leaving unsaved changes. Long lists show the first few with "Show more" and a search box, and agent and workspace cards say what each one uses.
+- df924d7: Settings is simpler: Connectors, Skills and plugin packs are now three tabs under Plugins, and Tools moved into Advanced.
+
+### Patch Changes
+
+- df924d7: Tidy the Connectors screen: the category tabs no longer scroll up and down, and adding a custom connector sits beside the list title.
+- df924d7: Google connectors stay signed in instead of asking again about every hour. Sign in once more to an account you had already connected.
+- df924d7: The Settings window is larger.
+- df924d7: Plugins with very long names install without hanging, removing a plugin keeps a skill you made with the same name, a plugin's own files are readable by its skills, and open chats pick up plugin changes. Copied diagnostics also remove short passwords and the service's address.
+- df924d7: Signing in shows PP Agent's logo and name instead of Pi's on services that read the app's details from its website. A service you had already connected keeps the old name until you sign out of it and sign in again.
+
 ## 0.42.0
 
 ### Minor Changes
