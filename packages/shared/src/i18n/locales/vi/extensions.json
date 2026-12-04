@@ -319,9 +319,8 @@
     "addAddress": "Thêm địa chỉ khác",
     "address": {
       "title": "Địa chỉ {{name}}",
-      "description": "Nhập địa chỉ hub của công ty bạn — địa chỉ bạn vẫn mở trong trình duyệt.",
-      "label": "Địa chỉ hub",
-      "placeholder": "hub.congty.vn",
+      "description": "Nhập địa chỉ {{name}} của công ty bạn — địa chỉ bạn vẫn mở trong trình duyệt.",
+      "label": "Địa chỉ",
       "invalid": "Địa chỉ phải bắt đầu bằng https, ví dụ {{example}}."
     },
     "details": {

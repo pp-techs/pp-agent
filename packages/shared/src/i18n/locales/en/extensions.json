@@ -323,9 +323,8 @@
     "addAddress": "Add another address",
     "address": {
       "title": "{{name}} address",
-      "description": "Enter your company's hub address — the one you open in the browser.",
-      "label": "Hub address",
-      "placeholder": "hub.acme.vn",
+      "description": "Enter the address of your company's {{name}} — the one you open in the browser.",
+      "label": "Address",
       "invalid": "Use an https address such as {{example}}."
     },
     "details": {

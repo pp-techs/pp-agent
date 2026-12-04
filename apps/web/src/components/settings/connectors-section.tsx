@@ -289,7 +289,9 @@ function CardSummary({
   return (
     <div className="flex items-center gap-2 rounded-xl bg-muted/50 py-1.5 pr-1.5 pl-3">
       <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
-      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{text}</span>
+      <span role="status" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        {text}
+      </span>
       <Button
         size="sm"
         variant="ghost"
@@ -403,7 +405,13 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       {mailboxes.length > 0 && (
         <CardSummary
           tone={mailboxesTone(mailboxes)}
-          text={t("connectors.details.accounts", { count: mailboxes.length })}
+          text={[
+            t("connectors.details.accounts", { count: mailboxes.length }),
+            mailboxesTone(mailboxes) === "failed" && t("email.state.failed"),
+            mailboxesTone(mailboxes) === "pending" && t("email.state.noPassword"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           name={t("email.cardTitle")}
           onView={() => setDetails("email")}
         />
@@ -483,6 +491,8 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       token,
       googleClient: GOOGLE_CLIENT,
     });
+    // A card whose last server was removed from its dialog must not reopen it.
+    setDetails(null);
     setConnecting(preset.id);
     const added = await save.mutateAsync({ server }).then(
       () => true,
@@ -542,7 +552,13 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
             tone={serversTone(own)}
             text={
               own.length > 1 ? (
-                t("connectors.details.accounts", { count: own.length })
+                [
+                  t("connectors.details.accounts", { count: own.length }),
+                  serversTone(own) === "failed" && t("mcp.states.failed"),
+                  own.some((server) => server.state === "needs-auth") && t("mcp.states.needsAuth"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               ) : (
                 <StatusText server={own[0]!} />
               )
@@ -604,7 +620,13 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
           {t("connectors.description")}
         </p>
         {!isWebApp && (
-          <Button variant="outline" onClick={() => setView({ kind: "form" })}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDetails(null);
+              setView({ kind: "form" });
+            }}
+          >
             <PlusIcon />
             {t("connectors.custom.action")}
           </Button>
