@@ -295,6 +295,13 @@
     "addFolder": "Add folder",
     "mainAccount": "Main account",
     "googleRefused": "Google refused access. In the app's Google Cloud project, enable both the product's API (for example Gmail API) and its MCP API (Gmail MCP API), and check that this account is a test user.",
+    "categories": {
+      "all": "All",
+      "google": "Google",
+      "work": "Work",
+      "developer": "Development",
+      "local": "On this computer"
+    },
     "sections": {
       "connected": "Connected",
       "available": "Available"
@@ -313,7 +320,7 @@
       "placeholder": "••••••••"
     },
     "tokenRefused": "The token was refused. Check that it has not expired or been revoked, and that it can reach the repositories you want. You can replace it from the menu › Edit.",
-    "addHub": "Add hub",
+    "addAddress": "Add another address",
     "address": {
       "title": "{{name}} address",
       "description": "Enter your company's hub address — the one you open in the browser.",
@@ -321,9 +328,11 @@
       "placeholder": "hub.acme.vn",
       "invalid": "Use an https address such as {{example}}."
     },
-    "rows": {
-      "more": "Show {{count}} more",
-      "less": "Show less"
+    "details": {
+      "view": "Details",
+      "viewNamed": "View details of {{name}}",
+      "accounts_one": "{{count}} account",
+      "accounts_other": "{{count}} accounts"
     },
     "items": {
       "github": {
@@ -334,6 +343,12 @@
       "drive": { "description": "Find and read files in Google Drive, and save new ones." },
       "docs": { "description": "Read and edit documents in Google Docs." },
       "sheets": { "description": "Read and edit spreadsheets in Google Sheets." },
+      "slides": { "description": "Read and edit presentations in Google Slides." },
+      "chat": { "description": "Search conversations, read and send messages in Google Chat." },
+      "canva": { "description": "Find, create and export designs in Canva." },
+      "metabase": {
+        "description": "Search dashboards and questions, and query data in your company's Metabase."
+      },
       "notion": { "description": "Search and edit pages and databases in your Notion workspace." },
       "linear": { "description": "Find, create and update Linear issues, projects and comments." },
       "atlassian": { "description": "Work with Jira issues and Confluence pages." },
