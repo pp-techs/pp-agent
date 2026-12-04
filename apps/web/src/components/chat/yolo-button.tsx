@@ -2,7 +2,7 @@ import type { DesktopBridge } from "@workspace/shared";
 import { Button } from "@workspace/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { ShieldAlertIcon, ShieldUserIcon } from "lucide-react";
+import { RabbitIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -54,7 +54,7 @@ export function YoloButton({ bridge }: { bridge: DesktopBridge }) {
           disabled={locked || setConversationYolo.isPending}
           onClick={() => void onClick()}
         >
-          {yolo.active ? <ShieldAlertIcon /> : <ShieldUserIcon />}
+          <RabbitIcon />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top">

@@ -2,10 +2,21 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, posix } from "node:path";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import type { SaveSkillInput, SkillDetail, SkillSummary } from "@workspace/shared";
+import type {
+  SaveSkillInput,
+  SkillDetail,
+  SkillSourcePreview,
+  SkillSummary,
+} from "@workspace/shared";
 import { unzipSync } from "fflate";
 import { stringify } from "yaml";
 import { t } from "./i18n.ts";
+import {
+  downloadSkillSource,
+  parseSkillSource,
+  type SkillDownload,
+  type SkillSource,
+} from "./skill-source.ts";
 
 const SKILL_FILE = "SKILL.md";
 const MAX_NAME_LENGTH = 64;
@@ -119,8 +130,51 @@ export class SkillLibrary {
   /** Names of the unedited skills that ship with the app (see `skills-builtin.ts`). */
   builtIn = new Set<string>();
 
+  /** The last repository looked at, so that what gets installed is what was shown. */
+  private previewed: { source: string; download: SkillDownload } | null = null;
+
   /** `dir` must exist. */
-  constructor(readonly dir: string) {}
+  constructor(
+    readonly dir: string,
+    private readonly request?: typeof fetch,
+  ) {}
+
+  /** The skills a GitHub repository holds, without installing any. */
+  async previewSource(source: string): Promise<SkillSourcePreview> {
+    const parsed = parseSkillSource(source);
+    const download = await downloadSkillSource(parsed, this.request);
+    this.previewed = { source, download };
+    const skills: SkillSourcePreview["skills"] = [];
+    for (const { name, description } of stageDownload(parsed, download))
+      skills.push({ name, description, installed: await this.isTaken(name) });
+    return {
+      repo: `${parsed.owner}/${parsed.repo}`,
+      skills: skills.sort((a, b) => a.name.localeCompare(b.name)),
+      requested: parsed.skills,
+    };
+  }
+
+  /** Installs the skills named `names` from a GitHub repository. */
+  async importSource(
+    source: string,
+    names: readonly string[],
+    disabled: readonly string[],
+  ): Promise<SkillSummary[]> {
+    const parsed = parseSkillSource(source);
+    const download =
+      this.previewed?.source === source
+        ? this.previewed.download
+        : await downloadSkillSource(parsed, this.request);
+    const staged = stageDownload(parsed, download);
+    const chosen = [...new Set(names)].map((name) => {
+      const skill = staged.find((entry) => entry.name === name);
+      if (!skill) throw new Error(t("skills.notFound", { name }));
+      return skill;
+    });
+    const imported = await this.install(chosen, disabled);
+    this.previewed = null;
+    return imported;
+  }
 
   async list(disabled: readonly string[]): Promise<SkillSummary[]> {
     const skills = await this.scan();
@@ -184,12 +238,17 @@ export class SkillLibrary {
       ? await stageFolder(source)
       : stageArchive(await readFile(source), basename(source, extname(source)));
     if (staged.length === 0) throw new Error(t("skills.noSkillFile"));
+    return this.install(staged, disabled);
+  }
 
+  /** Writes staged skills into the library; none of them when one cannot be added. */
+  private async install(
+    staged: readonly StagedSkill[],
+    disabled: readonly string[],
+  ): Promise<SkillSummary[]> {
     const seen = new Set<string>();
     for (const skill of staged) {
-      validateSkillName(skill.name);
-      if (!skill.description.trim())
-        throw new Error(t("skills.missingDescription", { name: skill.name }));
+      validateImported(skill);
       if (seen.has(skill.name))
         throw new Error(t("skills.duplicateInImport", { name: skill.name }));
       seen.add(skill.name);
@@ -228,11 +287,15 @@ export class SkillLibrary {
     return found;
   }
 
-  private async assertFree(name: string): Promise<void> {
-    const taken =
+  private async isTaken(name: string): Promise<boolean> {
+    return (
       existsSync(join(this.dir, name)) ||
-      (await this.scan()).some((entry) => entry.skill.name === name);
-    if (taken) throw new Error(t("skills.nameTaken", { name }));
+      (await this.scan()).some((entry) => entry.skill.name === name)
+    );
+  }
+
+  private async assertFree(name: string): Promise<void> {
+    if (await this.isTaken(name)) throw new Error(t("skills.nameTaken", { name }));
   }
 }
 
@@ -253,6 +316,40 @@ async function scanSkills(dir: string): Promise<Array<{ path: string; skill: Ski
     skills.push({ path, skill: parseSkill(await readFile(file, "utf8"), entry) });
   }
   return skills;
+}
+
+function validateImported(skill: StagedSkill): void {
+  validateSkillName(skill.name);
+  if (!skill.description.trim())
+    throw new Error(t("skills.missingDescription", { name: skill.name }));
+}
+
+/**
+ * The installable skills of a downloaded repository. A repository may carry broken skills or copies
+ * of one skill (for different agents): broken ones are left out and the shallowest copy wins.
+ */
+function stageDownload(source: SkillSource, { data, within }: SkillDownload): StagedSkill[] {
+  const fallbackName = posix.basename(within) || source.repo;
+  // GitHub wraps everything in one `<repo>-<ref>` folder.
+  const staged = stageArchive(data, fallbackName, (path) => {
+    const inner = path.slice(path.indexOf("/") + 1);
+    if (!within) return inner;
+    return inner.startsWith(`${within}/`) ? inner.slice(within.length + 1) : null;
+  }).sort((a, b) => a.root.split("/").length - b.root.split("/").length);
+
+  const valid = new Map<string, StagedSkill>();
+  let invalid: unknown;
+  for (const skill of staged) {
+    try {
+      validateImported(skill);
+    } catch (error) {
+      invalid ??= error;
+      continue;
+    }
+    if (!valid.has(skill.name)) valid.set(skill.name, skill);
+  }
+  if (valid.size === 0) throw invalid ?? new Error(t("skills.noSkillInSource"));
+  return [...valid.values()];
 }
 
 interface StagedSkill {
@@ -315,10 +412,16 @@ function archivePath(name: string): string | null {
   return clean;
 }
 
-function stageArchive(data: Buffer, archiveName: string): StagedSkill[] {
+/** `locate` maps an entry to its path among the skills, or null to leave it out. */
+function stageArchive(
+  data: Buffer,
+  archiveName: string,
+  locate: (name: string) => string | null = (name) => name,
+): Array<StagedSkill & { root: string }> {
   let total = 0;
   const entries = unzipSync(new Uint8Array(data), {
     filter: (file) => {
+      if (!locate(file.name)) return false;
       total += file.originalSize;
       if (total > MAX_ARCHIVE_BYTES) throw new Error(t("skills.archiveTooLarge"));
       return true;
@@ -326,7 +429,7 @@ function stageArchive(data: Buffer, archiveName: string): StagedSkill[] {
   });
   const files = new Map<string, Uint8Array>();
   for (const [name, content] of Object.entries(entries)) {
-    const path = archivePath(name);
+    const path = archivePath(locate(name) ?? "");
     if (path) files.set(path, content);
   }
 
@@ -347,6 +450,7 @@ function stageArchive(data: Buffer, archiveName: string): StagedSkill[] {
       ([path]) => path.startsWith(prefix) && !nested.some((other) => path.startsWith(`${other}/`)),
     );
     return {
+      root,
       name: skill.name,
       description: skill.description,
       async write(target: string) {

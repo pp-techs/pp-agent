@@ -62,7 +62,11 @@
     "notFound": "There is no skill named {{name}}.",
     "nameTaken": "A skill named {{name}} already exists.",
     "unsafeArchive": "This archive contains unsafe file paths and was not imported.",
-    "archiveTooLarge": "This archive is too large to import."
+    "archiveTooLarge": "This archive is too large to import.",
+    "sourceInvalid": "Enter a public GitHub address, such as https://github.com/owner/repo or owner/repo.",
+    "sourceNotFound": "Couldn't find {{repo}} or that branch on GitHub. Private repositories are not supported.",
+    "downloadFailed": "Couldn't download from GitHub: {{error}}",
+    "noSkillInSource": "No SKILL.md was found at that address."
   },
   "mcp": {
     "authNotSaved": "MCP sign-ins could not be saved to secure storage:",

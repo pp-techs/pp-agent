@@ -31,6 +31,8 @@ Kỹ năng là một quy trình có sẵn cho một việc cụ thể, ví dụ 
 
 Đội kỹ thuật có thể cài thêm kỹ năng cho từng nhóm.
 
+Để thêm kỹ năng từ GitHub, mở **Cài đặt › Kỹ năng**, chọn **Nhập › Từ link GitHub**, rồi dán link kho hoặc thư mục công khai, `owner/repo`, hoặc lệnh `npx skills add`. Sau đó chọn các kỹ năng bạn muốn. Chỉ nhập từ tác giả bạn tin tưởng.
+
 ## Các lệnh hay dùng
 
 | Lệnh        | Tác dụng                                      |

@@ -35,6 +35,7 @@ import { Trans, useTranslation } from "react-i18next";
 import {
   DownloadIcon,
   FolderOpenIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -45,6 +46,7 @@ import {
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
+import { ImportSkillSourceModal } from "@/components/modals/import-skill-source-modal";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { isWebApp } from "@/lib/bridge";
 import { SkillEditor } from "@/components/settings/skill-editor";
@@ -158,6 +160,17 @@ export function SkillsSection({ bridge }: { bridge: DesktopBridge }) {
     );
   }
 
+  function reportAdded(imported: SkillSummary[]) {
+    const first = imported[0];
+    if (!first) return;
+    if (imported.length === 1) toast.success(t("skills.toast.added", { name: first.name }));
+    else toast.success(t("skills.toast.addedMany", { count: imported.length }));
+  }
+
+  async function onImportFromGitHub() {
+    reportAdded(await ImportSkillSourceModal.show({ bridge }));
+  }
+
   async function onImport() {
     let path: string | null;
     try {
@@ -169,23 +182,34 @@ export function SkillsSection({ bridge }: { bridge: DesktopBridge }) {
     if (!path) return;
     importSkill.mutate(path, {
       onSuccess: (imported) => {
-        const first = imported[0];
-        if (!first) toast.info(t("skills.toast.none"));
-        else if (imported.length === 1)
-          toast.success(t("skills.toast.added", { name: first.name }));
-        else toast.success(t("skills.toast.addedMany", { count: imported.length }));
+        if (imported.length === 0) toast.info(t("skills.toast.none"));
+        else reportAdded(imported);
       },
     });
   }
 
   const actions = (
     <>
-      {/* Importing takes a folder or archive on the computer. */}
+      {/* Only on the computer: a phone may not add skills. */}
       {!isWebApp && (
-        <Button variant="outline" disabled={importSkill.isPending} onClick={() => void onImport()}>
-          {importSkill.isPending ? <Spinner /> : <DownloadIcon />}
-          {t("common:actions.import")}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" disabled={importSkill.isPending} />}
+          >
+            {importSkill.isPending ? <Spinner /> : <DownloadIcon />}
+            {t("common:actions.import")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={() => void onImport()}>
+              <FolderOpenIcon />
+              {t("skills.importFromComputer")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void onImportFromGitHub()}>
+              <LinkIcon />
+              {t("skills.importFromGitHub")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       <Button onClick={() => setView({ kind: "edit" })}>
         <PlusIcon />

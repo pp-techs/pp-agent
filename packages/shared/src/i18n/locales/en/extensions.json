@@ -158,7 +158,7 @@
     "loadError": "Couldn't load your skills",
     "empty": {
       "title": "No skills yet",
-      "description": "Write your own, or import one someone shared with you (a folder, .zip, or .skill file)."
+      "description": "Write your own, or import one from GitHub or someone who shared it with you (a folder, .zip, or .skill file)."
     },
     "usageHint": "The agent picks a matching skill on its own. To use one yourself, type <kbd>/skill:name</kbd> in the chat, for example <kbd>/skill:{{example}}</kbd>.",
     "toast": {
@@ -175,6 +175,19 @@
     "deleteConfirm": {
       "title": "Delete this skill?",
       "description": "“{{name}}” and every file in its folder will be removed. This can't be undone."
+    },
+    "importFromComputer": "From this computer",
+    "importFromGitHub": "From a GitHub link",
+    "source": {
+      "title": "Import from GitHub",
+      "description": "Paste a repository or folder link, owner/repo, or an “npx skills add” command.",
+      "label": "GitHub address",
+      "find": "Find skills",
+      "found_one": "{{count}} skill in {{repo}}.",
+      "found_other": "{{count}} skills in {{repo}}.",
+      "selectAll": "Select all",
+      "installed": "Already installed",
+      "trust": "Skills tell the agent what to do and can include scripts. Only import from authors you trust."
     }
   },
   "skillEditor": {

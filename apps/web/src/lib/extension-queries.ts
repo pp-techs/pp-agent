@@ -443,6 +443,22 @@ export function useImportSkill(bridge: DesktopBridge) {
   });
 }
 
+/** Errors show in the dialog, next to what the person typed. */
+export function usePreviewSkillSource(bridge: DesktopBridge) {
+  return useMutation({
+    mutationFn: (source: string) => bridge.agent.command({ type: "preview_skill_source", source }),
+  });
+}
+
+export function useImportSkillSource(bridge: DesktopBridge) {
+  const invalidate = useInvalidateSkills();
+  return useMutation({
+    mutationFn: (input: { source: string; names: string[] }) =>
+      bridge.agent.command({ type: "import_skill_source", ...input }),
+    onSuccess: invalidate,
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // MCP servers
 // ---------------------------------------------------------------------------------------------

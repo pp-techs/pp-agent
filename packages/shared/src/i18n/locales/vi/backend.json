@@ -62,7 +62,11 @@
     "notFound": "Không có kỹ năng nào tên {{name}}.",
     "nameTaken": "Đã có một kỹ năng tên {{name}}.",
     "unsafeArchive": "Tệp nén này chứa đường dẫn tệp không an toàn nên không được nhập.",
-    "archiveTooLarge": "Tệp nén này quá lớn để nhập."
+    "archiveTooLarge": "Tệp nén này quá lớn để nhập.",
+    "sourceInvalid": "Hãy nhập địa chỉ GitHub công khai, ví dụ https://github.com/owner/repo hoặc owner/repo.",
+    "sourceNotFound": "Không tìm thấy {{repo}} hoặc nhánh đó trên GitHub. Chưa hỗ trợ kho riêng tư.",
+    "downloadFailed": "Không tải được từ GitHub: {{error}}",
+    "noSkillInSource": "Không tìm thấy SKILL.md ở địa chỉ đó."
   },
   "mcp": {
     "authNotSaved": "Không lưu được đăng nhập MCP vào kho bảo mật:",

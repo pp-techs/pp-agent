@@ -157,7 +157,7 @@
     "loadError": "Không thể tải danh sách kỹ năng",
     "empty": {
       "title": "Chưa có kỹ năng nào",
-      "description": "Hãy tự viết kỹ năng, hoặc nhập kỹ năng người khác chia sẻ với bạn (thư mục, tệp .zip hoặc tệp .skill)."
+      "description": "Hãy tự viết kỹ năng, hoặc nhập từ GitHub hay từ người chia sẻ với bạn (thư mục, tệp .zip hoặc tệp .skill)."
     },
     "usageHint": "Agent tự chọn kỹ năng phù hợp. Để tự dùng một kỹ năng, hãy gõ <kbd>/skill:name</kbd> trong cuộc trò chuyện, ví dụ <kbd>/skill:{{example}}</kbd>.",
     "toast": {
@@ -174,6 +174,18 @@
     "deleteConfirm": {
       "title": "Xóa kỹ năng này?",
       "description": "“{{name}}” và mọi tệp trong thư mục của kỹ năng sẽ bị xóa. Bạn không thể hoàn tác thao tác này."
+    },
+    "importFromComputer": "Từ máy tính này",
+    "importFromGitHub": "Từ link GitHub",
+    "source": {
+      "title": "Nhập từ GitHub",
+      "description": "Dán link kho hoặc thư mục, owner/repo, hoặc lệnh “npx skills add”.",
+      "label": "Địa chỉ GitHub",
+      "find": "Tìm kỹ năng",
+      "found_other": "{{count}} kỹ năng trong {{repo}}.",
+      "selectAll": "Chọn tất cả",
+      "installed": "Đã cài",
+      "trust": "Kỹ năng chỉ dẫn Agent hành động và có thể chứa mã chạy được. Chỉ nhập từ tác giả bạn tin tưởng."
     }
   },
   "skillEditor": {

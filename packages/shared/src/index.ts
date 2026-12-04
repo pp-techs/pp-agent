@@ -1012,6 +1012,9 @@ export const REMOTE_LOCAL_ONLY_COMMANDS = [
   // mcp.json holds the servers' keys and tokens in plain text.
   "get_mcp_json",
   "import_skill",
+  // Installs instructions and scripts written by strangers.
+  "preview_skill_source",
+  "import_skill_source",
   // A bundle carries mcp.json's plain-text keys and can turn the shell and yolo mode on.
   "export_config",
   "import_config",
@@ -1312,6 +1315,14 @@ export interface SkillDetail extends SkillSummary {
   body: string;
   /** Other files in the skill directory, relative to it. */
   files: string[];
+}
+
+export interface SkillSourcePreview {
+  /** `owner/repo`. */
+  repo: string;
+  skills: Array<{ name: string; description: string; installed: boolean }>;
+  /** Skill names the source asked for (`owner/repo@name`, `--skill name`). */
+  requested: string[];
 }
 
 export interface SaveSkillInput {
@@ -1644,6 +1655,9 @@ export interface AgentCommandMap {
   set_skill_enabled: { params: { name: string; enabled: boolean }; result: void };
   /** Copies a skill folder, or extracts a .zip/.skill archive, into the skills folder. */
   import_skill: { params: { path: string }; result: SkillSummary[] };
+  /** Lists the skills in a public GitHub repository (address, `owner/repo`, `npx skills add …`). */
+  preview_skill_source: { params: { source: string }; result: SkillSourcePreview };
+  import_skill_source: { params: { source: string; names: string[] }; result: SkillSummary[] };
 
   list_mcp_servers: { params: NoParams; result: McpOverview };
   save_mcp_server: {

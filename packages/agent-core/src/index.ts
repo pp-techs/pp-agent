@@ -1135,6 +1135,10 @@ export class AgentHost {
         return this.setSkillEnabled(command.name, command.enabled);
       case "import_skill":
         return this.importSkill(command.path);
+      case "preview_skill_source":
+        return services.skills.previewSource(command.source);
+      case "import_skill_source":
+        return this.importSkillSource(command.source, command.names);
 
       case "list_mcp_servers":
         return buildOverview(
@@ -4372,6 +4376,13 @@ export class AgentHost {
   private async importSkill(path: string): Promise<SkillSummary[]> {
     const { settings, skills } = this.requireServices();
     const imported = await skills.import(path, settings.get().disabledSkills);
+    this.changed(["skills"], { reload: true });
+    return imported;
+  }
+
+  private async importSkillSource(source: string, names: string[]): Promise<SkillSummary[]> {
+    const { settings, skills } = this.requireServices();
+    const imported = await skills.importSource(source, names, settings.get().disabledSkills);
     this.changed(["skills"], { reload: true });
     return imported;
   }
