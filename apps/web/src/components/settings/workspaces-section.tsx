@@ -23,8 +23,8 @@ import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { SectionHeading } from "@/components/settings/section-heading";
 import { WorkspaceEditor } from "@/components/settings/workspace-editor";
 import { isWebApp, maySend } from "@/lib/bridge";
-import { useDeleteWorkspace } from "@/lib/extension-queries";
-import { workspacesQuery } from "@/lib/queries";
+import { pluginsQuery, useDeleteWorkspace } from "@/lib/extension-queries";
+import { agentsQuery, workspacesQuery } from "@/lib/queries";
 
 type View = { kind: "list" } | { kind: "edit"; id?: string };
 
@@ -40,6 +40,18 @@ function WorkspaceRow({
   const remove = useDeleteWorkspace(bridge);
   const isDefault = workspace.id === DEFAULT_WORKSPACE_ID;
   const { t } = useTranslation(["agents", "common"]);
+  const agents = useQuery(agentsQuery(bridge));
+  const plugins = useQuery(pluginsQuery(bridge));
+  const opensWith = agents.data?.find((agent) => agent.id === workspace.agentId);
+  const ownPlugins = (plugins.data ?? []).filter(
+    (plugin) => !plugin.scope.everywhere && plugin.scope.workspaces.includes(workspace.id),
+  ).length;
+  const summary = [
+    ...(opensWith
+      ? [t("workspacesSection.summary.agent", { name: `${opensWith.icon} ${opensWith.name}` })]
+      : []),
+    ...(ownPlugins > 0 ? [t("workspacesSection.summary.plugins", { count: ownPlugins })] : []),
+  ].join(" · ");
 
   async function onDelete() {
     const confirmed = await ConfirmModal.show({
@@ -66,6 +78,7 @@ function WorkspaceRow({
         <ItemDescription className="truncate font-mono text-xs" title={workspace.dir ?? undefined}>
           {workspace.dir ?? t("workspacesSection.defaultFolder")}
         </ItemDescription>
+        {summary && <span className="text-xs text-muted-foreground">{summary}</span>}
       </ItemContent>
       <ItemActions>
         {remove.isPending && <Spinner />}

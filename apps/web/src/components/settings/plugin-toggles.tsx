@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { PluginScopeModal } from "@/components/modals/plugin-scope-modal";
+import { MoreList } from "@/components/settings/more-list";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { isWebApp } from "@/lib/bridge";
 import { pluginsQuery, useSetPluginScope } from "@/lib/extension-queries";
@@ -56,40 +57,49 @@ export function usePluginToggles(
   // Plugins are chosen only on the computer.
   const group = !isWebApp && (plugins.data?.length ?? 0) > 0 && (
     <OptionGroup legend={t("plugins.toggles.legend")} description={t(`plugins.toggles.${kind}`)}>
-      {plugins.data?.map((plugin) =>
-        plugin.scope.everywhere ? (
-          // A switch could not turn it off for one place only, so the choice of places opens here.
-          <Item key={plugin.name} size="xs" className="px-0">
-            <ItemContent className="min-w-0">
-              <ItemTitle>{plugin.name}</ItemTitle>
-              <ItemDescription>{t("plugins.toggles.everywhere")}</ItemDescription>
-            </ItemContent>
-            <ItemActions>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void changePlaces(plugin)}
-              >
-                {t("plugins.scope.change")}
-              </Button>
-            </ItemActions>
-          </Item>
-        ) : (
-          <SwitchRow
-            key={plugin.name}
-            id={`${kind}-plugin-${plugin.name}`}
-            label={plugin.name}
-            description={plugin.description}
-            checked={ticks[plugin.name] ?? (id !== undefined && plugin.scope[kind].includes(id))}
-            onCheckedChange={(checked) =>
-              setTicks((current) => ({ ...current, [plugin.name]: checked }))
-            }
-          />
-        ),
-      )}
+      <MoreList
+        items={plugins.data ?? []}
+        searchText={(plugin) => `${plugin.name} ${plugin.description}`}
+        render={(plugin) =>
+          plugin.scope.everywhere ? (
+            // A switch could not turn it off for one place only, so the choice of places opens here.
+            <Item key={plugin.name} size="xs" className="px-0">
+              <ItemContent className="min-w-0">
+                <ItemTitle>{plugin.name}</ItemTitle>
+                <ItemDescription>{t("plugins.toggles.everywhere")}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void changePlaces(plugin)}
+                >
+                  {t("plugins.scope.change")}
+                </Button>
+              </ItemActions>
+            </Item>
+          ) : (
+            <SwitchRow
+              key={plugin.name}
+              id={`${kind}-plugin-${plugin.name}`}
+              label={plugin.name}
+              description={plugin.description}
+              checked={ticks[plugin.name] ?? (id !== undefined && plugin.scope[kind].includes(id))}
+              onCheckedChange={(checked) =>
+                setTicks((current) => ({ ...current, [plugin.name]: checked }))
+              }
+            />
+          )
+        }
+      />
     </OptionGroup>
   );
 
-  return { plugins: plugins.data ?? [], group, apply };
+  const changed = (plugins.data ?? []).some(
+    (plugin) =>
+      ticks[plugin.name] !== undefined &&
+      ticks[plugin.name] !== (id !== undefined && plugin.scope[kind].includes(id)),
+  );
+  return { plugins: plugins.data ?? [], group, apply, changed };
 }

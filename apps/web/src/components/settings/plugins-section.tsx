@@ -24,6 +24,7 @@ import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { PluginScopeModal } from "@/components/modals/plugin-scope-modal";
+import { MoreList } from "@/components/settings/more-list";
 import { ComputerOnlyNotice } from "@/components/settings/computer-only-notice";
 import { isWebApp } from "@/lib/bridge";
 import {
@@ -251,8 +252,11 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
         </Alert>
       )}
       {(plugins.data?.length ?? 0) > 0 && (
-        <section className="flex flex-col gap-2">
-          {plugins.data?.map((plugin) => (
+        <MoreList
+          className="flex flex-col gap-2"
+          items={plugins.data ?? []}
+          searchText={(plugin) => `${plugin.name} ${plugin.description}`}
+          render={(plugin) => (
             <Item key={plugin.name} variant="outline">
               <ItemContent className="min-w-0">
                 <ItemTitle>{plugin.name}</ItemTitle>
@@ -278,8 +282,8 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
                 </ItemActions>
               )}
             </Item>
-          ))}
-        </section>
+          )}
+        />
       )}
       {!isWebApp && <AddPlugin bridge={bridge} />}
     </div>

@@ -28,5 +28,11 @@
     "optional": "Không bắt buộc",
     "required": "Bắt buộc"
   },
-  "unknownError": "Đã xảy ra lỗi."
+  "unknownError": "Đã xảy ra lỗi.",
+  "list": {
+    "showMore": "Xem thêm {{count}}",
+    "showLess": "Thu gọn",
+    "search": "Tìm trong {{count}} mục",
+    "noMatch": "Không có mục nào khớp."
+  }
 }

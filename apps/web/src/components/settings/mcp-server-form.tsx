@@ -24,10 +24,11 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { ArrowLeftIcon, GlobeIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
+import { GlobeIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { SubPageHeader } from "@/components/settings/editor-shell";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import { useSaveMcpServer } from "@/lib/extension-queries";
@@ -219,17 +220,12 @@ export function McpServerForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label={t("mcp.backToServers")} onClick={onDone}>
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {server ? t("mcpForm.editTitle", { name: server.name }) : t("mcpForm.addTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("mcpForm.intro")}</p>
-        </div>
-      </header>
+      <SubPageHeader
+        title={server ? t("mcpForm.editTitle", { name: server.name }) : t("mcpForm.addTitle")}
+        subtitle={t("mcpForm.intro")}
+        backLabel={t("mcp.backToServers")}
+        onBack={onDone}
+      />
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
         <FieldGroup>
           <Field data-invalid={Boolean(show(errors.name))}>

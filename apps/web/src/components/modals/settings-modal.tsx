@@ -29,7 +29,6 @@ import {
   FolderKanbanIcon,
   MessagesSquareIcon,
   MonitorIcon,
-  MoonStarIcon,
   PlugZapIcon,
   ServerIcon,
   SlidersHorizontalIcon,
@@ -39,11 +38,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { ExtensionsTab } from "@/components/settings/extensions-section";
 import { SettingsSubPageProvider } from "@/components/settings/settings-subpage";
 import { isWebApp } from "@/lib/bridge";
 
-type SectionComponent = React.ComponentType<{ bridge: DesktopBridge; initialTab?: ExtensionsTab }>;
+type SectionComponent = React.ComponentType<{ bridge: DesktopBridge; initialTab?: string }>;
 
 /** A section loads the first time it is shown, so Settings stays out of the startup bundle. */
 function lazySection<Module>(
@@ -85,10 +83,6 @@ const ThisComputerSection = lazySection(
   () => import("@/components/settings/this-computer-section"),
   (module) => module.ThisComputerSection,
 );
-const BackgroundSection = lazySection(
-  () => import("@/components/settings/background-section"),
-  (module) => module.BackgroundSection,
-);
 const RemoteAccessSection = lazySection(
   () => import("@/components/settings/remote-access-section"),
   (module) => module.RemoteAccessSection,
@@ -116,7 +110,6 @@ export type SettingsSection =
   | "memory"
   | "channels"
   | "remote"
-  | "background"
   | "computer"
   | "advanced";
 
@@ -135,7 +128,6 @@ const ALL_SECTIONS: {
   { id: "memory", icon: BrainIcon, Component: MemorySection },
   { id: "channels", icon: MessagesSquareIcon, Component: ChannelsSection },
   { id: "remote", icon: ServerIcon, Component: RemoteAccessSection },
-  { id: "background", icon: MoonStarIcon, Component: BackgroundSection },
   { id: "computer", icon: MonitorIcon, Component: ThisComputerSection, desktopOnly: true },
   { id: "advanced", icon: CogIcon, Component: AdvancedSection },
 ];
@@ -148,8 +140,8 @@ const DEFAULT_SECTION: SettingsSection = "general";
 type SettingsModalProps = {
   bridge: DesktopBridge;
   section?: SettingsSection;
-  /** The tab of Plugins to open on. */
-  tab?: ExtensionsTab;
+  /** The tab of a section with tabs (Plugins, Advanced, This computer) to open on. */
+  tab?: string;
 };
 
 /** The nested sidebar is always expanded; it never toggles or persists state. */
@@ -217,7 +209,7 @@ function SettingsPanes({
   bridge: DesktopBridge;
   /** null on a phone: start at the list of sections. */
   initialSection: SettingsSection | null;
-  initialTab?: ExtensionsTab;
+  initialTab?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["settings", "common"]);

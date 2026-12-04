@@ -1,3 +1,4 @@
+import type * as React from "react";
 import {
   LANGUAGE_SETTINGS,
   LANGUAGES,
@@ -32,6 +33,7 @@ import { toast } from "sonner";
 
 import { useTheme } from "@/components/theme-provider";
 import { SectionHeading } from "@/components/settings/section-heading";
+import { TabbedSection } from "@/components/settings/tabbed-section";
 import { isWebApp } from "@/lib/bridge";
 import { DesktopGroup } from "@/components/settings/desktop-group";
 import { groupByProvider, modelKey, modelLabeler } from "@/lib/models";
@@ -92,7 +94,7 @@ function LanguageField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-function DefaultModelField({ bridge }: { bridge: DesktopBridge }) {
+export function DefaultModelField({ bridge }: { bridge: DesktopBridge }) {
   const { t } = useTranslation("settings");
   const settings = useQuery(settingsQuery(bridge));
   const models = useQuery(modelsQuery(bridge));
@@ -167,68 +169,103 @@ function DefaultModelField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-export function GeneralSection({ bridge }: { bridge: DesktopBridge }) {
+type GeneralTab = "appearance" | "app";
+
+export function GeneralSection({
+  bridge,
+  initialTab,
+}: {
+  bridge: DesktopBridge;
+  initialTab?: string;
+}) {
   const { t } = useTranslation("settings");
   const workspaceDir = useChatStore((state) => state.workspaceDir);
   const { theme, setTheme } = useTheme();
 
-  return (
+  const page = (description: string, fields: React.ReactNode) => (
     <div className="flex flex-col gap-6">
-      <SectionHeading title={t("general.title")} description={t("general.description")} />
-      <FieldGroup>
-        <LanguageField bridge={bridge} />
-        <Field orientation="horizontal">
-          <FieldContent className="min-w-0">
-            <FieldTitle>{t("general.workspaceFolder.title")}</FieldTitle>
-            <FieldDescription className="truncate font-mono text-xs" title={workspaceDir ?? ""}>
-              {workspaceDir ?? t("general.workspaceFolder.unavailable")}
-            </FieldDescription>
-          </FieldContent>
-          {!isWebApp && (
-            <Button
-              variant="outline"
-              disabled={!workspaceDir}
-              onClick={() => {
-                if (!workspaceDir) return;
-                bridge.files
-                  .openWorkspace(workspaceDir)
-                  .catch((error: Error) => toast.error(error.message));
-              }}
-            >
-              <FolderOpenIcon data-icon="inline-start" />
-              {t("general.workspaceFolder.open")}
-            </Button>
-          )}
-        </Field>
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldTitle>{t("general.theme.title")}</FieldTitle>
-            <FieldDescription>{t("general.theme.description")}</FieldDescription>
-          </FieldContent>
-          <ToggleGroup
-            variant="outline"
-            spacing={0}
-            value={[theme]}
-            onValueChange={(value) => {
-              const next = value[0];
-              if (isTheme(next)) setTheme(next);
-            }}
-          >
-            {THEMES.map(({ value, icon: Icon }) => {
-              const label = t(`general.theme.options.${value}`);
-              return (
-                <ToggleGroupItem key={value} value={value} aria-label={label}>
-                  <Icon />
-                  {label}
-                </ToggleGroupItem>
-              );
-            })}
-          </ToggleGroup>
-        </Field>
-        <DefaultModelField bridge={bridge} />
-        {/* The window belongs to the computer; its updates and log live in Settings › Advanced. */}
-        {!isWebApp && <DesktopGroup bridge={bridge} />}
-      </FieldGroup>
+      <SectionHeading title={t("general.title")} description={description} />
+      <FieldGroup>{fields}</FieldGroup>
     </div>
+  );
+  return (
+    <TabbedSection<GeneralTab>
+      id="general"
+      initialTab={initialTab}
+      tabs={[
+        {
+          value: "appearance",
+          label: t("general.tabs.appearance"),
+          content: page(
+            t("general.tabs.appearanceDescription"),
+            <>
+              <LanguageField bridge={bridge} />
+              <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldTitle>{t("general.theme.title")}</FieldTitle>
+                  <FieldDescription>{t("general.theme.description")}</FieldDescription>
+                </FieldContent>
+                <ToggleGroup
+                  variant="outline"
+                  spacing={0}
+                  value={[theme]}
+                  onValueChange={(value) => {
+                    const next = value[0];
+                    if (isTheme(next)) setTheme(next);
+                  }}
+                >
+                  {THEMES.map(({ value, icon: Icon }) => {
+                    const label = t(`general.theme.options.${value}`);
+                    return (
+                      <ToggleGroupItem key={value} value={value} aria-label={label}>
+                        <Icon />
+                        {label}
+                      </ToggleGroupItem>
+                    );
+                  })}
+                </ToggleGroup>
+              </Field>
+            </>,
+          ),
+        },
+        {
+          value: "app",
+          label: t("general.tabs.app"),
+          content: page(
+            t("general.tabs.appDescription"),
+            <>
+              <Field orientation="horizontal">
+                <FieldContent className="min-w-0">
+                  <FieldTitle>{t("general.workspaceFolder.title")}</FieldTitle>
+                  <FieldDescription
+                    className="truncate font-mono text-xs"
+                    title={workspaceDir ?? ""}
+                  >
+                    {workspaceDir ?? t("general.workspaceFolder.unavailable")}
+                  </FieldDescription>
+                </FieldContent>
+                {!isWebApp && (
+                  <Button
+                    variant="outline"
+                    disabled={!workspaceDir}
+                    onClick={() => {
+                      if (!workspaceDir) return;
+                      bridge.files
+                        .openWorkspace(workspaceDir)
+                        .catch((error: Error) => toast.error(error.message));
+                    }}
+                  >
+                    <FolderOpenIcon data-icon="inline-start" />
+                    {t("general.workspaceFolder.open")}
+                  </Button>
+                )}
+              </Field>
+              {/* The window belongs to the computer; its updates and log are in Settings › Advanced. */}
+              {!isWebApp && <DesktopGroup bridge={bridge} />}
+            </>,
+          ),
+        },
+      ]}
+    />
   );
 }

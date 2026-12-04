@@ -29,10 +29,18 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@workspace/ui/components/collapsible";
+import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
+import { ChevronRightIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { EditorShell } from "@/components/settings/editor-shell";
+import { MoreList } from "@/components/settings/more-list";
 import { OptionGroup, SubOptions, SwitchRow } from "@/components/settings/option-group";
 import { usePluginToggles } from "@/components/settings/plugin-toggles";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
@@ -56,6 +64,9 @@ const ICON_PICKS = ["🤖", "📊", "📝", "💼", "📈", "🧾", "🧑‍💼
 
 /** Select value for "no model of its own". */
 const KEEP_MODEL = "keep";
+
+const AGENT_TABS = ["general", "instructions", "abilities"] as const;
+type AgentTab = (typeof AGENT_TABS)[number];
 
 /** Agent tools whose label and description are translated in the `agents` namespace. */
 const TOOL_OPTION_NAMES = [
@@ -132,29 +143,50 @@ function ChecklistField({
 }) {
   const { t } = useTranslation("agents");
   const known = new Set(options.map((option) => option.name));
+  // What was chosen when the page opened comes first; rows do not move while they are ticked.
+  const [first] = React.useState(() => new Set(selected ?? []));
   const rows: ChecklistOption[] = [
     ...options,
     ...(selected ?? [])
       .filter((name) => !known.has(name))
       .map((name) => ({ name, label: name, hint: t("agentEditor.checklist.notInstalled") })),
-  ];
+  ].sort((a, b) => Number(first.has(b.name)) - Number(first.has(a.name)));
   const chosen = new Set(selected ?? []);
 
-  function toggle(name: string, checked: boolean) {
-    const current = selected ?? [];
-    onChange(checked ? [...current, name] : current.filter((item) => item !== name));
-  }
-
   return (
-    <OptionGroup legend={legend} description={description}>
-      <SwitchRow
-        id={`${id}-all`}
-        label={allLabel}
-        description={allDescription}
-        checked={selected === null}
-        onCheckedChange={(all) => onChange(all ? null : options.map((option) => option.name))}
-      />
-      {selected !== null && (
+    <OptionGroup
+      legend={
+        <>
+          {legend}
+          {selected !== null && (
+            <span className="text-xs font-normal text-muted-foreground">
+              {t("agentEditor.checklist.count", { count: chosen.size, total: rows.length })}
+            </span>
+          )}
+        </>
+      }
+      description={description}
+      action={
+        <ToggleGroup
+          aria-label={allLabel}
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={[selected === null ? "all" : "some"]}
+          onValueChange={(value: string[]) => {
+            if (value[0] === "all") onChange(null);
+            else if (value[0] === "some" && selected === null)
+              onChange(options.map((option) => option.name));
+          }}
+        >
+          <ToggleGroupItem value="all">{t("agentEditor.checklist.all")}</ToggleGroupItem>
+          <ToggleGroupItem value="some">{t("agentEditor.checklist.some")}</ToggleGroupItem>
+        </ToggleGroup>
+      }
+    >
+      {selected === null ? (
+        <FieldDescription className="text-xs">{allDescription}</FieldDescription>
+      ) : (
         <SubOptions>
           {loading ? (
             <Spinner />
@@ -163,31 +195,41 @@ function ChecklistField({
           ) : rows.length === 0 ? (
             <FieldDescription className="text-xs">{emptyText}</FieldDescription>
           ) : (
-            rows.map((option) => {
-              const checkboxId = `${id}-${option.name}`;
-              return (
-                <Field key={option.name} orientation="horizontal" className="gap-2.5">
-                  <Checkbox
-                    id={checkboxId}
-                    checked={chosen.has(option.name)}
-                    onCheckedChange={(checked) => toggle(option.name, checked)}
-                  />
-                  <FieldContent className="min-w-0 gap-0.5">
-                    <FieldLabel htmlFor={checkboxId} className="flex-wrap text-sm font-normal">
-                      {option.label}
-                      {option.hint && (
-                        <span className="text-xs text-muted-foreground">· {option.hint}</span>
+            <MoreList
+              items={rows}
+              searchText={(option) => `${option.label} ${option.description ?? ""}`}
+              render={(option) => {
+                const checkboxId = `${id}-${option.name}`;
+                return (
+                  <Field key={option.name} orientation="horizontal" className="gap-2.5">
+                    <Checkbox
+                      id={checkboxId}
+                      checked={chosen.has(option.name)}
+                      onCheckedChange={(checked) =>
+                        onChange(
+                          checked
+                            ? [...(selected ?? []), option.name]
+                            : (selected ?? []).filter((item) => item !== option.name),
+                        )
+                      }
+                    />
+                    <FieldContent className="min-w-0 gap-0.5">
+                      <FieldLabel htmlFor={checkboxId} className="flex-wrap text-sm font-normal">
+                        {option.label}
+                        {option.hint && (
+                          <span className="text-xs text-muted-foreground">· {option.hint}</span>
+                        )}
+                      </FieldLabel>
+                      {option.description && (
+                        <FieldDescription className="line-clamp-2 text-xs">
+                          {option.description}
+                        </FieldDescription>
                       )}
-                    </FieldLabel>
-                    {option.description && (
-                      <FieldDescription className="line-clamp-2 text-xs">
-                        {option.description}
-                      </FieldDescription>
-                    )}
-                  </FieldContent>
-                </Field>
-              );
-            })
+                    </FieldContent>
+                  </Field>
+                );
+              }}
+            />
           )}
         </SubOptions>
       )}
@@ -336,6 +378,7 @@ function AgentForm({
   const [starterPrompts, setStarterPrompts] = React.useState(agent?.starterPrompts ?? []);
   const [memory, setMemory] = React.useState(agent?.memory ?? true);
   const [touched, setTouched] = React.useState(false);
+  const [tab, setTab] = React.useState<AgentTab>("general");
   const { t, i18n } = useTranslation(["agents", "common"]);
   const save = useSaveAgent(bridge);
   const pluginToggles = usePluginToggles(bridge, "agents", agent?.id);
@@ -374,11 +417,35 @@ function AgentForm({
         : null,
   };
   const valid = !errors.name && !errors.instructions;
+  const values = {
+    name,
+    icon,
+    description,
+    instructions,
+    model,
+    tools,
+    mcpServers,
+    skills,
+    starterPrompts,
+    memory,
+  };
+  const [initial] = React.useState(() => values);
+  const changed = (...keys: (keyof typeof values)[]) =>
+    keys.some((key) => JSON.stringify(values[key]) !== JSON.stringify(initial[key]));
+  const tabChanges: Record<AgentTab, boolean> = {
+    general: changed("name", "icon", "description", "model", "starterPrompts", "memory"),
+    instructions: changed("instructions"),
+    abilities: changed("tools", "mcpServers", "skills") || pluginToggles.changed,
+  };
+  const dirty = Object.values(tabChanges).some(Boolean);
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
-    if (!valid) return;
+    if (!valid) {
+      setTab(errors.name ? "general" : "instructions");
+      return;
+    }
     save.mutate(
       {
         id: agent?.id,
@@ -403,168 +470,212 @@ function AgentForm({
     );
   }
 
+  const title = agent
+    ? t("agentEditor.editNamed", { name: agent.name })
+    : t("agentEditor.newTitle");
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FieldGroup>
-        <div className="flex items-start gap-3">
-          <Field className="w-20 shrink-0">
-            <FieldLabel htmlFor="agent-icon">{t("shared.icon")}</FieldLabel>
-            <Input
-              id="agent-icon"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
-              maxLength={ICON_MAX}
-              autoComplete="off"
-              className="text-center text-lg"
-            />
-          </Field>
-          <Field data-invalid={touched && Boolean(errors.name)}>
-            <FieldLabel htmlFor="agent-name">{t("shared.name")}</FieldLabel>
-            <Input
-              id="agent-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t("agentEditor.fields.namePlaceholder")}
-              maxLength={NAME_MAX}
-              autoComplete="off"
-              aria-invalid={touched && Boolean(errors.name)}
-            />
-            {touched && errors.name && <FieldError>{errors.name}</FieldError>}
-          </Field>
-        </div>
-        <div
-          className="-mt-4 flex flex-wrap gap-1"
-          role="group"
-          aria-label={t("shared.quickIconPicks")}
-        >
-          {ICON_PICKS.map((pick) => (
-            <Button
-              key={pick}
-              type="button"
-              variant={icon === pick ? "secondary" : "ghost"}
-              size="icon-sm"
-              aria-label={t("shared.useAsIcon", { icon: pick })}
-              aria-pressed={icon === pick}
-              className="text-base"
-              onClick={() => setIcon(pick)}
+    <EditorShell
+      title={title}
+      subtitle={
+        agent?.id === DEFAULT_AGENT_ID
+          ? t("agentEditor.subtitleDefault")
+          : t("agentEditor.subtitle")
+      }
+      backLabel={t("agentEditor.backToAgents")}
+      onBack={onDone}
+      tabs={AGENT_TABS.map((value) => ({
+        value,
+        label: t(`agentEditor.tabs.${value}`),
+        marked:
+          tabChanges[value] ||
+          (touched &&
+            ((value === "general" && Boolean(errors.name)) ||
+              (value === "instructions" && Boolean(errors.instructions)))),
+      }))}
+      tab={tab}
+      onTabChange={setTab}
+      formId="agent-form"
+      dirty={dirty}
+      saving={save.isPending}
+      saveLabel={agent ? t("shared.saveChanges") : t("agentEditor.create")}
+      canSave={agent === undefined || dirty}
+    >
+      <form id="agent-form" onSubmit={onSubmit} className="flex flex-col gap-6">
+        {tab === "general" && (
+          <FieldGroup>
+            <div className="flex items-start gap-3">
+              <Field className="w-20 shrink-0">
+                <FieldLabel htmlFor="agent-icon">{t("shared.icon")}</FieldLabel>
+                <Input
+                  id="agent-icon"
+                  value={icon}
+                  onChange={(event) => setIcon(event.target.value)}
+                  maxLength={ICON_MAX}
+                  autoComplete="off"
+                  className="text-center text-lg"
+                />
+              </Field>
+              <Field data-invalid={touched && Boolean(errors.name)}>
+                <FieldLabel htmlFor="agent-name">{t("shared.name")}</FieldLabel>
+                <Input
+                  id="agent-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder={t("agentEditor.fields.namePlaceholder")}
+                  maxLength={NAME_MAX}
+                  autoComplete="off"
+                  aria-invalid={touched && Boolean(errors.name)}
+                />
+                {touched && errors.name && <FieldError>{errors.name}</FieldError>}
+              </Field>
+            </div>
+            <div
+              className="-mt-4 flex flex-wrap gap-1"
+              role="group"
+              aria-label={t("shared.quickIconPicks")}
             >
-              {pick}
-            </Button>
-          ))}
-        </div>
-        <Field>
-          <FieldLabel htmlFor="agent-description">
-            {t("agentEditor.fields.description.label")}
-          </FieldLabel>
-          <Textarea
-            id="agent-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder={t("agentEditor.fields.description.placeholder")}
-            className="min-h-16"
-          />
-          <FieldDescription>{t("agentEditor.fields.description.help")}</FieldDescription>
-        </Field>
-        <Field data-invalid={touched && Boolean(errors.instructions)}>
-          <FieldLabel htmlFor="agent-instructions">{t("shared.instructions")}</FieldLabel>
-          <Textarea
-            id="agent-instructions"
-            value={instructions}
-            onChange={(event) => setInstructions(event.target.value)}
-            placeholder={t("agentEditor.fields.instructions.placeholder")}
-            aria-invalid={touched && Boolean(errors.instructions)}
-            className="min-h-60 resize-y"
-          />
-          {touched && errors.instructions ? (
-            <FieldError>{errors.instructions}</FieldError>
-          ) : (
-            <FieldDescription>{t("agentEditor.fields.instructions.help")}</FieldDescription>
-          )}
-        </Field>
-        <ModelField bridge={bridge} value={model} onChange={setModel} />
-        <ChecklistField
-          id="agent-tools"
-          legend={t("agentEditor.tools.legend")}
-          description={t("agentEditor.tools.description")}
-          allLabel={t("agentEditor.tools.allLabel")}
-          allDescription={t("agentEditor.tools.allDescription")}
-          options={(toolOptions.data ?? []).map((tool) => ({
-            name: tool.name,
-            label: isToolOptionName(tool.name) ? t(`toolOptions.${tool.name}.label`) : tool.label,
-            description: isToolOptionName(tool.name)
-              ? t(`toolOptions.${tool.name}.description`)
-              : tool.description,
-            hint: tool.globallyOff ? t("agentEditor.tools.off") : undefined,
-          }))}
-          loading={toolOptions.isPending}
-          error={toolOptions.error?.message ?? null}
-          emptyText={t("agentEditor.tools.empty")}
-          selected={tools}
-          onChange={setTools}
-        />
-        <ChecklistField
-          id="agent-mcp"
-          legend={t("agentEditor.mcp.legend")}
-          description={t("agentEditor.mcp.description")}
-          allLabel={t("agentEditor.mcp.allLabel")}
-          allDescription={t("agentEditor.mcp.allDescription")}
-          options={(mcp.data?.servers ?? [])
-            .filter((server) => !fromPlugins.servers.has(server.settings.name))
-            .map((server) => ({
-              name: server.settings.name,
-              label: server.settings.name,
-              description: server.settings.description,
-              hint: server.settings.enabled ? undefined : t("agentEditor.mcp.off"),
-            }))}
-          loading={mcp.isPending}
-          error={mcp.error?.message ?? null}
-          emptyText={t("agentEditor.mcp.empty")}
-          selected={mcpServers}
-          onChange={setMcpServers}
-        />
-        <ChecklistField
-          id="agent-skills"
-          legend={t("agentEditor.skills.legend")}
-          description={t("agentEditor.skills.description")}
-          allLabel={t("agentEditor.skills.allLabel")}
-          allDescription={t("agentEditor.skills.allDescription")}
-          options={(skillList.data ?? [])
-            .filter((skill) => !fromPlugins.skills.has(skill.name))
-            .map((skill) => ({
-              name: skill.name,
-              label: skill.name,
-              description: skill.description,
-              hint: skill.enabled ? undefined : t("agentEditor.skills.off"),
-            }))}
-          loading={skillList.isPending}
-          error={skillList.error?.message ?? null}
-          emptyText={t("agentEditor.skills.empty")}
-          selected={skills}
-          onChange={setSkills}
-        />
-        {pluginToggles.group}
-        <OptionGroup legend={t("agentEditor.memory.legend")}>
-          <SwitchRow
-            id="agent-memory"
-            label={t("agentEditor.memory.label")}
-            description={t("agentEditor.memory.description")}
-            checked={memory}
-            onCheckedChange={setMemory}
-          />
-        </OptionGroup>
-        <StarterPromptsField value={starterPrompts} onChange={setStarterPrompts} />
-      </FieldGroup>
-      {save.isError && <FieldError>{save.error.message}</FieldError>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t("common:actions.cancel")}
-        </Button>
-        <Button type="submit" disabled={save.isPending || (touched && !valid)}>
-          {save.isPending && <Spinner />}
-          {agent ? t("shared.saveChanges") : t("agentEditor.create")}
-        </Button>
-      </div>
-    </form>
+              {ICON_PICKS.map((pick) => (
+                <Button
+                  key={pick}
+                  type="button"
+                  variant={icon === pick ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  aria-label={t("shared.useAsIcon", { icon: pick })}
+                  aria-pressed={icon === pick}
+                  className="text-base"
+                  onClick={() => setIcon(pick)}
+                >
+                  {pick}
+                </Button>
+              ))}
+            </div>
+            <Field>
+              <FieldLabel htmlFor="agent-description">
+                {t("agentEditor.fields.description.label")}
+              </FieldLabel>
+              <Textarea
+                id="agent-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder={t("agentEditor.fields.description.placeholder")}
+                className="min-h-16"
+              />
+              <FieldDescription>{t("agentEditor.fields.description.help")}</FieldDescription>
+            </Field>
+            <ModelField bridge={bridge} value={model} onChange={setModel} />
+            <OptionGroup legend={t("agentEditor.memory.legend")}>
+              <SwitchRow
+                id="agent-memory"
+                label={t("agentEditor.memory.label")}
+                description={t("agentEditor.memory.description")}
+                checked={memory}
+                onCheckedChange={setMemory}
+              />
+            </OptionGroup>
+            <StarterPromptsField value={starterPrompts} onChange={setStarterPrompts} />
+          </FieldGroup>
+        )}
+        {tab === "instructions" && (
+          <FieldGroup>
+            <Field data-invalid={touched && Boolean(errors.instructions)}>
+              <FieldLabel htmlFor="agent-instructions">{t("shared.instructions")}</FieldLabel>
+              <Textarea
+                id="agent-instructions"
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
+                placeholder={t("agentEditor.fields.instructions.placeholder")}
+                aria-invalid={touched && Boolean(errors.instructions)}
+                className="min-h-[50vh] resize-y"
+              />
+              {touched && errors.instructions ? (
+                <FieldError>{errors.instructions}</FieldError>
+              ) : (
+                <FieldDescription>{t("agentEditor.fields.instructions.help")}</FieldDescription>
+              )}
+            </Field>
+          </FieldGroup>
+        )}
+        {tab === "abilities" && (
+          <FieldGroup>
+            {pluginToggles.group}
+            <ChecklistField
+              id="agent-skills"
+              legend={t("agentEditor.skills.legend")}
+              description={t("agentEditor.skills.description")}
+              allLabel={t("agentEditor.skills.allLabel")}
+              allDescription={t("agentEditor.skills.allDescription")}
+              options={(skillList.data ?? [])
+                .filter((skill) => !fromPlugins.skills.has(skill.name))
+                .map((skill) => ({
+                  name: skill.name,
+                  label: skill.name,
+                  description: skill.description,
+                  hint: skill.enabled ? undefined : t("agentEditor.skills.off"),
+                }))}
+              loading={skillList.isPending}
+              error={skillList.error?.message ?? null}
+              emptyText={t("agentEditor.skills.empty")}
+              selected={skills}
+              onChange={setSkills}
+            />
+            <ChecklistField
+              id="agent-mcp"
+              legend={t("agentEditor.mcp.legend")}
+              description={t("agentEditor.mcp.description")}
+              allLabel={t("agentEditor.mcp.allLabel")}
+              allDescription={t("agentEditor.mcp.allDescription")}
+              options={(mcp.data?.servers ?? [])
+                .filter((server) => !fromPlugins.servers.has(server.settings.name))
+                .map((server) => ({
+                  name: server.settings.name,
+                  label: server.settings.name,
+                  description: server.settings.description,
+                  hint: server.settings.enabled ? undefined : t("agentEditor.mcp.off"),
+                }))}
+              loading={mcp.isPending}
+              error={mcp.error?.message ?? null}
+              emptyText={t("agentEditor.mcp.empty")}
+              selected={mcpServers}
+              onChange={setMcpServers}
+            />
+            <Collapsible defaultOpen={tools !== null} className="flex flex-col gap-3">
+              <CollapsibleTrigger className="group flex items-center gap-2 text-left text-sm font-medium">
+                <ChevronRightIcon className="size-4 transition-transform group-data-[panel-open]:rotate-90" />
+                {t("agentEditor.advanced.label")}
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-3 pl-6">
+                <FieldDescription className="text-xs">
+                  {t("agentEditor.advanced.description")}
+                </FieldDescription>
+                <ChecklistField
+                  id="agent-tools"
+                  legend={t("agentEditor.tools.legend")}
+                  description={t("agentEditor.tools.description")}
+                  allLabel={t("agentEditor.tools.allLabel")}
+                  allDescription={t("agentEditor.tools.allDescription")}
+                  options={(toolOptions.data ?? []).map((tool) => ({
+                    name: tool.name,
+                    label: isToolOptionName(tool.name)
+                      ? t(`toolOptions.${tool.name}.label`)
+                      : tool.label,
+                    description: isToolOptionName(tool.name)
+                      ? t(`toolOptions.${tool.name}.description`)
+                      : tool.description,
+                    hint: tool.globallyOff ? t("agentEditor.tools.off") : undefined,
+                  }))}
+                  loading={toolOptions.isPending}
+                  error={toolOptions.error?.message ?? null}
+                  emptyText={t("agentEditor.tools.empty")}
+                  selected={tools}
+                  onChange={setTools}
+                />
+              </CollapsibleContent>
+            </Collapsible>
+          </FieldGroup>
+        )}
+        {save.isError && <FieldError>{save.error.message}</FieldError>}
+      </form>
+    </EditorShell>
   );
 }
 
@@ -585,30 +696,22 @@ export function AgentEditor({
     id === undefined ? t("agentEditor.newTitle") : (agent?.name ?? t("agentEditor.editTitle")),
   );
 
+  if (!agents.isPending && !agents.isError && (id === undefined || agent))
+    return (
+      <AgentForm
+        key={agent?.id ?? "new"}
+        bridge={bridge}
+        agent={agent}
+        agents={agents.data}
+        onDone={onDone}
+      />
+    );
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("agentEditor.backToAgents")}
-          onClick={onDone}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {id === undefined
-              ? t("agentEditor.newTitle")
-              : agent
-                ? t("agentEditor.editNamed", { name: agent.name })
-                : t("agentEditor.editTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {id === DEFAULT_AGENT_ID ? t("agentEditor.subtitleDefault") : t("agentEditor.subtitle")}
-          </p>
-        </div>
-      </header>
+    <EditorShell
+      title={t("agentEditor.editTitle")}
+      backLabel={t("agentEditor.backToAgents")}
+      onBack={onDone}
+    >
       {agents.isPending ? (
         <Spinner />
       ) : agents.isError ? (
@@ -617,21 +720,13 @@ export function AgentEditor({
           <AlertTitle>{t("agentEditor.openError")}</AlertTitle>
           <AlertDescription>{agents.error.message}</AlertDescription>
         </Alert>
-      ) : id !== undefined && !agent ? (
+      ) : (
         <Alert variant="destructive">
           <TriangleAlertIcon />
           <AlertTitle>{t("agentEditor.notFound.title")}</AlertTitle>
           <AlertDescription>{t("agentEditor.notFound.description")}</AlertDescription>
         </Alert>
-      ) : (
-        <AgentForm
-          key={agent?.id ?? "new"}
-          bridge={bridge}
-          agent={agent}
-          agents={agents.data}
-          onDone={onDone}
-        />
       )}
-    </div>
+    </EditorShell>
   );
 }

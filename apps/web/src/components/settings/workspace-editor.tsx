@@ -20,10 +20,11 @@ import {
 import { Spinner } from "@workspace/ui/components/spinner";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, FolderOpenIcon, TriangleAlertIcon } from "lucide-react";
+import { FolderOpenIcon, TriangleAlertIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { EditorShell } from "@/components/settings/editor-shell";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { WorkspaceMemoryGroup } from "@/components/settings/memory-section";
 import { usePluginToggles } from "@/components/settings/plugin-toggles";
@@ -45,6 +46,9 @@ const ICON_PICKS = ["📁", "💼", "📊", "📝", "🧾", "📈", "🧑‍💼
 
 /** Select value for "nothing set here: use the usual default". */
 const INHERIT = "inherit";
+
+const WORKSPACE_TABS = ["general", "instructions", "abilities", "memory"] as const;
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 function FolderField({
   bridge,
@@ -135,6 +139,9 @@ function WorkspaceForm({
   const [rules, setRules] = React.useState<string | null>(null);
   const [agentId, setAgentId] = React.useState(workspace?.agentId ?? null);
   const [touched, setTouched] = React.useState(false);
+  const [tab, setTab] = React.useState<WorkspaceTab>("general");
+  // Whether the folder's own skills load; null while untouched, so the saved choice shows.
+  const [trusted, setTrusted] = React.useState<boolean | null>(null);
   const { t } = useTranslation(["agents", "common"]);
   const save = useSaveWorkspace(bridge);
   const saveRules = useSaveWorkspaceInstructions(bridge);
@@ -147,6 +154,12 @@ function WorkspaceForm({
   });
   const file = fileQuery.data;
   const isDefault = workspace?.id === DEFAULT_WORKSPACE_ID;
+  const trust = useQuery({
+    ...workspaceSkillsTrustQuery(bridge, workspace?.id ?? ""),
+    enabled: workspace !== undefined && !isDefault,
+  });
+  const setTrust = useSetWorkspaceSkillsTrust(bridge);
+  const savedTrust = trust.data ?? true;
   const fixedFolder = workspace !== undefined;
 
   const trimmedName = name.trim();
@@ -164,6 +177,17 @@ function WorkspaceForm({
     dir: !fixedFolder && !dir,
   };
   const valid = !errors.name && !errors.dir;
+  const tabChanges: Record<WorkspaceTab, boolean> = {
+    general:
+      name !== (workspace?.name ?? "") ||
+      icon !== (workspace?.icon ?? DEFAULT_ICON) ||
+      dir !== (workspace?.dir ?? null) ||
+      agentId !== (workspace?.agentId ?? null),
+    instructions: rules !== null && rules !== (file?.content ?? ""),
+    abilities: pluginToggles.changed || (trusted !== null && trusted !== savedTrust),
+    memory: false,
+  };
+  const dirty = Object.values(tabChanges).some(Boolean);
 
   const agentItems = [
     { value: INHERIT, label: t("workspaceEditor.defaults.agentInherit") },
@@ -175,7 +199,10 @@ function WorkspaceForm({
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
-    if (!valid) return;
+    if (!valid) {
+      setTab("general");
+      return;
+    }
     try {
       const saved = await save.mutateAsync({
         id: workspace?.id,
@@ -188,6 +215,8 @@ function WorkspaceForm({
       if (rules !== null && rules !== (file?.content ?? ""))
         await saveRules.mutateAsync({ id: saved.id, content: rules });
       pluginToggles.apply(saved.id);
+      if (trusted !== null && trusted !== savedTrust)
+        await setTrust.mutateAsync({ id: saved.id, trusted });
       toast.success(t("workspaceEditor.saved", { name: saved.name }));
       onDone();
     } catch {
@@ -195,162 +224,182 @@ function WorkspaceForm({
     }
   }
 
+  const title = workspace
+    ? t("workspaceEditor.editNamed", { name: workspace.name })
+    : t("workspaceEditor.newTitle");
+  // Notes can be kept only for a workspace that exists.
+  const tabs = WORKSPACE_TABS.filter((value) => value !== "memory" || workspace !== undefined);
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <FieldGroup>
-        <div className="flex items-start gap-3">
-          <Field className="w-20 shrink-0">
-            <FieldLabel htmlFor="workspace-icon">{t("shared.icon")}</FieldLabel>
-            <Input
-              id="workspace-icon"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
-              maxLength={ICON_MAX}
-              autoComplete="off"
-              className="text-center text-lg"
-            />
-          </Field>
-          <Field data-invalid={touched && Boolean(errors.name)}>
-            <FieldLabel htmlFor="workspace-name">{t("shared.name")}</FieldLabel>
-            <Input
-              id="workspace-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t("workspaceEditor.namePlaceholder")}
-              maxLength={NAME_MAX}
-              autoComplete="off"
-              aria-invalid={touched && Boolean(errors.name)}
-            />
-            {touched && errors.name && <FieldError>{errors.name}</FieldError>}
-          </Field>
-        </div>
-        <div
-          className="-mt-4 flex flex-wrap gap-1"
-          role="group"
-          aria-label={t("shared.quickIconPicks")}
-        >
-          {ICON_PICKS.map((pick) => (
-            <Button
-              key={pick}
-              type="button"
-              variant={icon === pick ? "secondary" : "ghost"}
-              size="icon-sm"
-              aria-label={t("shared.useAsIcon", { icon: pick })}
-              aria-pressed={icon === pick}
-              className="text-base"
-              onClick={() => setIcon(pick)}
+    <EditorShell
+      title={title}
+      subtitle={isDefault ? t("workspaceEditor.subtitleBuiltIn") : t("workspaceEditor.subtitle")}
+      backLabel={t("workspaceEditor.backToWorkspaces")}
+      onBack={onDone}
+      tabs={tabs.map((value) => ({
+        value,
+        label: t(`workspaceEditor.tabs.${value}`),
+        marked: tabChanges[value] || (touched && value === "general" && !valid),
+      }))}
+      tab={tab}
+      onTabChange={setTab}
+      formId="workspace-form"
+      dirty={dirty}
+      saving={save.isPending || saveRules.isPending || setTrust.isPending}
+      saveLabel={workspace ? t("shared.saveChanges") : t("workspaceEditor.create")}
+      canSave={workspace === undefined || dirty}
+    >
+      <form id="workspace-form" onSubmit={onSubmit} className="flex flex-col gap-6">
+        {tab === "general" && (
+          <FieldGroup>
+            <div className="flex items-start gap-3">
+              <Field className="w-20 shrink-0">
+                <FieldLabel htmlFor="workspace-icon">{t("shared.icon")}</FieldLabel>
+                <Input
+                  id="workspace-icon"
+                  value={icon}
+                  onChange={(event) => setIcon(event.target.value)}
+                  maxLength={ICON_MAX}
+                  autoComplete="off"
+                  className="text-center text-lg"
+                />
+              </Field>
+              <Field data-invalid={touched && Boolean(errors.name)}>
+                <FieldLabel htmlFor="workspace-name">{t("shared.name")}</FieldLabel>
+                <Input
+                  id="workspace-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder={t("workspaceEditor.namePlaceholder")}
+                  maxLength={NAME_MAX}
+                  autoComplete="off"
+                  aria-invalid={touched && Boolean(errors.name)}
+                />
+                {touched && errors.name && <FieldError>{errors.name}</FieldError>}
+              </Field>
+            </div>
+            <div
+              className="-mt-4 flex flex-wrap gap-1"
+              role="group"
+              aria-label={t("shared.quickIconPicks")}
             >
-              {pick}
-            </Button>
-          ))}
-        </div>
-        <FolderField
-          bridge={bridge}
-          value={dir}
-          fixed={fixedFolder}
-          invalid={touched && errors.dir}
-          onChange={setDir}
-        />
-        <Field>
-          <FieldLabel htmlFor="workspace-instructions">{t("shared.instructions")}</FieldLabel>
-          <Textarea
-            id="workspace-instructions"
-            value={rules ?? file?.content ?? ""}
-            onChange={(event) => setRules(event.target.value)}
-            placeholder={t("workspaceEditor.instructions.placeholder")}
-            disabled={workspace !== undefined && fileQuery.isPending}
-            className="min-h-40 resize-y font-mono text-sm"
-          />
-          <FieldDescription>{t("workspaceEditor.instructions.help")}</FieldDescription>
-          {file?.overridden && (
-            <FieldDescription className="text-warning">
-              {t("workspaceEditor.instructions.overridden")}
-            </FieldDescription>
-          )}
-          {file && file.inherited.length > 0 && (
-            <FieldDescription>
-              {t("workspaceEditor.instructions.inherited")}
-              <ul className="mt-1 list-disc pl-5 font-mono text-xs break-all">
-                {file.inherited.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-            </FieldDescription>
-          )}
-        </Field>
-        <OptionGroup
-          legend={t("workspaceEditor.defaults.legend")}
-          description={t("workspaceEditor.defaults.description")}
-        >
-          <Field>
-            <FieldLabel htmlFor="workspace-agent">{t("workspaceEditor.defaults.agent")}</FieldLabel>
-            <Select
-              items={agentItems}
-              value={agentId ?? INHERIT}
-              onValueChange={(next) => next !== null && setAgentId(next === INHERIT ? null : next)}
+              {ICON_PICKS.map((pick) => (
+                <Button
+                  key={pick}
+                  type="button"
+                  variant={icon === pick ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  aria-label={t("shared.useAsIcon", { icon: pick })}
+                  aria-pressed={icon === pick}
+                  className="text-base"
+                  onClick={() => setIcon(pick)}
+                >
+                  {pick}
+                </Button>
+              ))}
+            </div>
+            <FolderField
+              bridge={bridge}
+              value={dir}
+              fixed={fixedFolder}
+              invalid={touched && errors.dir}
+              onChange={setDir}
+            />
+            <OptionGroup
+              legend={t("workspaceEditor.defaults.legend")}
+              description={t("workspaceEditor.defaults.description")}
             >
-              <SelectTrigger id="workspace-agent" className="w-full" disabled={agents.isPending}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {agentItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </OptionGroup>
-        {pluginToggles.group}
-      </FieldGroup>
-      {save.isError && <FieldError>{save.error.message}</FieldError>}
-      {saveRules.isError && <FieldError>{saveRules.error.message}</FieldError>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t("common:actions.cancel")}
-        </Button>
-        <Button type="submit" disabled={save.isPending || (touched && !valid)}>
-          {save.isPending && <Spinner />}
-          {workspace ? t("shared.saveChanges") : t("workspaceEditor.create")}
-        </Button>
-      </div>
-      {isDefault && <span className="sr-only">{t("workspaceEditor.builtInSrOnly")}</span>}
-    </form>
-  );
-}
-
-/**
- * Whether the skills the folder carries in `.agents/skills` load. On unless the person turned them
- * off for the folder. Saved at once, and only on the computer.
- */
-function WorkspaceSkillsTrust({
-  bridge,
-  workspaceId,
-}: {
-  bridge: DesktopBridge;
-  workspaceId: string;
-}) {
-  const { t } = useTranslation("agents");
-  const trust = useQuery(workspaceSkillsTrustQuery(bridge, workspaceId));
-  const setTrust = useSetWorkspaceSkillsTrust(bridge);
-  // The app's own folder always loads its skills (nothing is downloaded into it by itself).
-  const isBuiltIn = workspaceId === DEFAULT_WORKSPACE_ID;
-  return (
-    <OptionGroup legend={t("workspaceEditor.skills.legend")}>
-      <SwitchRow
-        id="workspace-skills-trusted"
-        label={t("workspaceEditor.skills.label")}
-        description={
-          isBuiltIn
-            ? t("workspaceEditor.skills.descriptionBuiltIn")
-            : t("workspaceEditor.skills.description")
-        }
-        checked={isBuiltIn || (trust.data ?? true)}
-        disabled={isWebApp || isBuiltIn || trust.isPending || setTrust.isPending}
-        onCheckedChange={(trusted) => setTrust.mutate({ id: workspaceId, trusted })}
-      />
-    </OptionGroup>
+              <Field>
+                <FieldLabel htmlFor="workspace-agent">
+                  {t("workspaceEditor.defaults.agent")}
+                </FieldLabel>
+                <Select
+                  items={agentItems}
+                  value={agentId ?? INHERIT}
+                  onValueChange={(next) =>
+                    next !== null && setAgentId(next === INHERIT ? null : next)
+                  }
+                >
+                  <SelectTrigger
+                    id="workspace-agent"
+                    className="w-full"
+                    disabled={agents.isPending}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {agentItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </OptionGroup>
+          </FieldGroup>
+        )}
+        {tab === "instructions" && (
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="workspace-instructions">{t("shared.instructions")}</FieldLabel>
+              <Textarea
+                id="workspace-instructions"
+                value={rules ?? file?.content ?? ""}
+                onChange={(event) => setRules(event.target.value)}
+                placeholder={t("workspaceEditor.instructions.placeholder")}
+                disabled={workspace !== undefined && fileQuery.isPending}
+                className="min-h-[50vh] resize-y font-mono text-sm"
+              />
+              <FieldDescription>{t("workspaceEditor.instructions.help")}</FieldDescription>
+              {file?.overridden && (
+                <FieldDescription className="text-warning">
+                  {t("workspaceEditor.instructions.overridden")}
+                </FieldDescription>
+              )}
+              {file && file.inherited.length > 0 && (
+                <FieldDescription>
+                  {t("workspaceEditor.instructions.inherited")}
+                  <ul className="mt-1 list-disc pl-5 font-mono text-xs break-all">
+                    {file.inherited.map((path) => (
+                      <li key={path}>{path}</li>
+                    ))}
+                  </ul>
+                </FieldDescription>
+              )}
+            </Field>
+          </FieldGroup>
+        )}
+        {tab === "abilities" && (
+          <FieldGroup>
+            {pluginToggles.group}
+            <OptionGroup legend={t("workspaceEditor.skills.legend")}>
+              <SwitchRow
+                id="workspace-skills-trusted"
+                label={t("workspaceEditor.skills.label")}
+                description={
+                  isDefault
+                    ? t("workspaceEditor.skills.descriptionBuiltIn")
+                    : t("workspaceEditor.skills.description")
+                }
+                checked={isDefault || (trusted ?? savedTrust)}
+                disabled={isWebApp || isDefault || (workspace !== undefined && trust.isPending)}
+                onCheckedChange={setTrusted}
+              />
+            </OptionGroup>
+          </FieldGroup>
+        )}
+        {save.isError && <FieldError>{save.error.message}</FieldError>}
+        {saveRules.isError && <FieldError>{saveRules.error.message}</FieldError>}
+        {isDefault && <span className="sr-only">{t("workspaceEditor.builtInSrOnly")}</span>}
+      </form>
+      {/* A note form is a form of its own, so it sits outside the workspace's form. */}
+      {tab === "memory" && workspace && (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs text-muted-foreground">{t("editor.savedAtOnce")}</p>
+          <WorkspaceMemoryGroup bridge={bridge} workspaceId={workspace.id} />
+        </div>
+      )}
+    </EditorShell>
   );
 }
 
@@ -373,32 +422,22 @@ export function WorkspaceEditor({
       : (workspace?.name ?? t("workspaceEditor.editTitle")),
   );
 
+  if (!workspaces.isPending && !workspaces.isError && (id === undefined || workspace))
+    return (
+      <WorkspaceForm
+        key={workspace?.id ?? "new"}
+        bridge={bridge}
+        workspace={workspace}
+        workspaces={workspaces.data}
+        onDone={onDone}
+      />
+    );
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("workspaceEditor.backToWorkspaces")}
-          onClick={onDone}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {id === undefined
-              ? t("workspaceEditor.newTitle")
-              : workspace
-                ? t("workspaceEditor.editNamed", { name: workspace.name })
-                : t("workspaceEditor.editTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {id === DEFAULT_WORKSPACE_ID
-              ? t("workspaceEditor.subtitleBuiltIn")
-              : t("workspaceEditor.subtitle")}
-          </p>
-        </div>
-      </header>
+    <EditorShell
+      title={t("workspaceEditor.editTitle")}
+      backLabel={t("workspaceEditor.backToWorkspaces")}
+      onBack={onDone}
+    >
       {workspaces.isPending ? (
         <Spinner />
       ) : workspaces.isError ? (
@@ -407,24 +446,13 @@ export function WorkspaceEditor({
           <AlertTitle>{t("workspaceEditor.openError")}</AlertTitle>
           <AlertDescription>{workspaces.error.message}</AlertDescription>
         </Alert>
-      ) : id !== undefined && !workspace ? (
+      ) : (
         <Alert variant="destructive">
           <TriangleAlertIcon />
           <AlertTitle>{t("workspaceEditor.notFound.title")}</AlertTitle>
           <AlertDescription>{t("workspaceEditor.notFound.description")}</AlertDescription>
         </Alert>
-      ) : (
-        <WorkspaceForm
-          key={workspace?.id ?? "new"}
-          bridge={bridge}
-          workspace={workspace}
-          workspaces={workspaces.data}
-          onDone={onDone}
-        />
       )}
-      {/* A note form is a form of its own, so it sits outside the workspace's form. */}
-      {workspace && <WorkspaceMemoryGroup bridge={bridge} workspaceId={workspace.id} />}
-      {workspace && <WorkspaceSkillsTrust bridge={bridge} workspaceId={workspace.id} />}
-    </div>
+    </EditorShell>
   );
 }

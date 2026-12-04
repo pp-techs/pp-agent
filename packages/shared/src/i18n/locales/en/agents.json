@@ -134,6 +134,19 @@
       "title": "Delete this agent?",
       "description": "“{{name}}” will be removed. Chats that used it switch to {{fallback}}. Files in its workspace stay where they are.",
       "fallback": "the default agent"
+    },
+    "summary": {
+      "skillsAll": "All skills",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "connectionsAll": "All connections",
+      "connections_one": "{{count}} connection",
+      "connections_other": "{{count}} connections",
+      "toolsLimited_one": "{{count}} tool",
+      "toolsLimited_other": "{{count}} tools",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "memoryOff": "Memory off"
     }
   },
   "agentEditor": {
@@ -171,7 +184,10 @@
       "keep": "Keep the chat's model"
     },
     "checklist": {
-      "notInstalled": "Not installed"
+      "notInstalled": "Not installed",
+      "all": "All",
+      "some": "Choose",
+      "count": "{{count}} of {{total}}"
     },
     "tools": {
       "legend": "Tools",
@@ -182,12 +198,12 @@
       "off": "Off in Settings › Advanced › Tools"
     },
     "mcp": {
-      "legend": "MCP servers",
-      "description": "Connected services this agent can use.",
-      "allLabel": "All servers",
-      "allDescription": "Every server that is turned on, including ones added later.",
-      "empty": "No MCP servers yet. Add them in Settings › MCP servers.",
-      "off": "Off in Settings › MCP servers"
+      "legend": "Connections",
+      "description": "Services this agent can reach, such as Gmail or Notion.",
+      "allLabel": "All connections",
+      "allDescription": "Every connection that is turned on, including ones added later.",
+      "empty": "No connections yet. Add them in Settings › Plugins › Connectors.",
+      "off": "Off in Settings › Plugins › Connectors"
     },
     "skills": {
       "legend": "Skills",
@@ -209,6 +225,15 @@
       "legend": "Memory",
       "label": "Use long-term memory",
       "description": "Adds the saved notes to this agent's conversations and lets it save new ones."
+    },
+    "tabs": {
+      "general": "General",
+      "instructions": "Instructions",
+      "abilities": "Abilities"
+    },
+    "advanced": {
+      "label": "Advanced: tools",
+      "description": "What the agent may do on this computer. Most agents can keep all of them."
     }
   },
   "workspacesSection": {
@@ -223,6 +248,11 @@
     "deleteConfirm": {
       "title": "Delete this workspace?",
       "description": "“{{name}}” will be removed. Its chats move to the built-in workspace, and its files stay in the folder."
+    },
+    "summary": {
+      "agent": "Opens with {{name}}",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins"
     }
   },
   "workspaceEditor": {
@@ -278,6 +308,21 @@
       "description": "Notes the agent remembers in this workspace's chats only. Notes it remembers everywhere are managed in Settings › Memory.",
       "add": "Add a note",
       "empty": "No notes here yet."
+    },
+    "tabs": {
+      "general": "General",
+      "instructions": "Instructions",
+      "abilities": "Abilities",
+      "memory": "Memory"
     }
+  },
+  "editor": {
+    "unsaved": "Unsaved changes",
+    "discard": {
+      "title": "Discard your changes?",
+      "description": "What you changed here has not been saved.",
+      "confirm": "Discard"
+    },
+    "savedAtOnce": "Changes on this tab are saved right away."
   }
 }

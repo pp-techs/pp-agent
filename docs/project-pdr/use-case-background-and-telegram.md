@@ -1,6 +1,6 @@
 # Use case: background service and Telegram
 
-**Goal.** The agent keeps working when the window is closed, and the person can talk to it from the Telegram app on their phone. Two independent pages: **Settings › Background** (**Run in background**, a login service for the daemon) and **Settings › Channels › Telegram** (a bot for the paired owner and explicitly allowed chat members). Nothing is exposed to the network: the daemon is reachable only through its local socket, and the bot reaches Telegram by polling outward.
+**Goal.** The agent keeps working when the window is closed, and the person can talk to it from the Telegram app on their phone. Two independent pages: **Settings › Advanced › Background** (**Run in background**, a login service for the daemon) and **Settings › Channels › Telegram** (a bot for the paired owner and explicitly allowed chat members). Nothing is exposed to the network: the daemon is reachable only through its local socket, and the bot reaches Telegram by polling outward.
 
 Paths are under `packages/agent-core/src/` (channels in `channels/telegram/` and `channels/zalo/`, shared code in `channels/shared/`) unless noted; the daemon is `apps/daemon/src/`.
 

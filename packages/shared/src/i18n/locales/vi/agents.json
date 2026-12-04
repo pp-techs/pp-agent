@@ -134,6 +134,15 @@
       "title": "Xóa Agent này?",
       "description": "“{{name}}” sẽ bị xóa. Các cuộc trò chuyện từng dùng Agent này sẽ chuyển sang {{fallback}}. Các tệp trong không gian làm việc của Agent vẫn được giữ nguyên.",
       "fallback": "Agent mặc định"
+    },
+    "summary": {
+      "skillsAll": "Mọi kỹ năng",
+      "skills_other": "{{count}} kỹ năng",
+      "connectionsAll": "Mọi kết nối",
+      "connections_other": "{{count}} kết nối",
+      "toolsLimited_other": "{{count}} công cụ",
+      "plugins_other": "{{count}} gói",
+      "memoryOff": "Tắt bộ nhớ"
     }
   },
   "agentEditor": {
@@ -171,7 +180,10 @@
       "keep": "Giữ mô hình của cuộc trò chuyện"
     },
     "checklist": {
-      "notInstalled": "Chưa cài đặt"
+      "notInstalled": "Chưa cài đặt",
+      "all": "Tất cả",
+      "some": "Chọn riêng",
+      "count": "{{count}}/{{total}}"
     },
     "tools": {
       "legend": "Công cụ",
@@ -182,20 +194,20 @@
       "off": "Đang tắt trong Cài đặt › Nâng cao › Công cụ"
     },
     "mcp": {
-      "legend": "Máy chủ MCP",
-      "description": "Các dịch vụ đã kết nối mà Agent này có thể dùng.",
-      "allLabel": "Tất cả máy chủ",
-      "allDescription": "Mọi máy chủ đang bật, bao gồm cả những máy chủ được thêm sau này.",
-      "empty": "Chưa có máy chủ MCP nào. Hãy thêm trong Cài đặt › Máy chủ MCP.",
-      "off": "Đang tắt trong Cài đặt › Máy chủ MCP"
+      "legend": "Kết nối",
+      "description": "Các dịch vụ agent này dùng được, ví dụ Gmail hay Notion.",
+      "allLabel": "Tất cả kết nối",
+      "allDescription": "Mọi kết nối đang bật, kể cả kết nối thêm sau này.",
+      "empty": "Chưa có kết nối nào. Thêm trong Cài đặt › Plugins › Kết nối.",
+      "off": "Đang tắt trong Cài đặt › Plugins › Kết nối"
     },
     "skills": {
       "legend": "Kỹ năng",
       "description": "Các hướng dẫn soạn sẵn mà Agent này có thể làm theo.",
       "allLabel": "Tất cả kỹ năng",
       "allDescription": "Mọi kỹ năng đang bật, bao gồm cả những kỹ năng được thêm sau này.",
-      "empty": "Chưa có kỹ năng nào. Hãy thêm trong Cài đặt › Kỹ năng.",
-      "off": "Đang tắt trong Cài đặt › Kỹ năng"
+      "empty": "Chưa có kỹ năng nào. Thêm trong Cài đặt › Plugins › Skill.",
+      "off": "Đang tắt trong Cài đặt › Plugins › Skill"
     },
     "starterPrompts": {
       "legend": "Gợi ý khởi đầu",
@@ -209,6 +221,15 @@
       "legend": "Bộ nhớ",
       "label": "Dùng bộ nhớ dài hạn",
       "description": "Thêm các ghi chú đã lưu vào cuộc trò chuyện của agent này và cho phép nó lưu ghi chú mới."
+    },
+    "tabs": {
+      "general": "Chung",
+      "instructions": "Hướng dẫn",
+      "abilities": "Khả năng"
+    },
+    "advanced": {
+      "label": "Nâng cao: công cụ",
+      "description": "Những việc agent được làm trên máy này. Đa số agent cứ để tất cả."
     }
   },
   "workspacesSection": {
@@ -223,6 +244,10 @@
     "deleteConfirm": {
       "title": "Xóa không gian làm việc này?",
       "description": "“{{name}}” sẽ bị xóa. Các cuộc trò chuyện của nó sẽ chuyển sang không gian làm việc có sẵn, còn các tệp vẫn nằm trong thư mục."
+    },
+    "summary": {
+      "agent": "Mở bằng {{name}}",
+      "plugins_other": "{{count}} gói"
     }
   },
   "workspaceEditor": {
@@ -278,6 +303,21 @@
       "description": "Những ghi chú agent chỉ ghi nhớ trong các chat của không gian làm việc này. Ghi chú ghi nhớ ở mọi nơi được quản lý trong Cài đặt › Bộ nhớ.",
       "add": "Thêm ghi chú",
       "empty": "Chưa có ghi chú nào."
+    },
+    "tabs": {
+      "general": "Chung",
+      "instructions": "Hướng dẫn",
+      "abilities": "Khả năng",
+      "memory": "Bộ nhớ"
     }
+  },
+  "editor": {
+    "unsaved": "Chưa lưu",
+    "discard": {
+      "title": "Bỏ các thay đổi?",
+      "description": "Những gì bạn vừa sửa ở đây chưa được lưu.",
+      "confirm": "Bỏ thay đổi"
+    },
+    "savedAtOnce": "Thay đổi ở tab này được lưu ngay."
   }
 }

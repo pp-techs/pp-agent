@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Mô hình",
-    "description": "Kết nối các nhà cung cấp AI bằng khóa API, thêm Gateway riêng của nhóm bạn, và chọn mô hình cho ứng dụng và phần nhập bằng giọng nói.",
+    "description": "Kết nối nhà cung cấp AI bằng API key để bắt đầu trò chuyện.",
     "connected": {
       "heading": "Đã kết nối",
       "emptyTitle": "Chưa kết nối nhà cung cấp nào",
@@ -10,13 +10,19 @@
     "gateways": {
       "heading": "Gateway tùy chỉnh",
       "add": "Thêm Gateway",
-      "hint": "Gateway là địa chỉ tương thích OpenAI hoặc Anthropic mà nhóm bạn tự vận hành hoặc mua."
+      "hint": "Gateway là địa chỉ tương thích OpenAI hoặc Anthropic mà nhóm bạn tự vận hành hoặc mua.",
+      "empty": "Chưa có gateway nào."
     },
     "available": {
       "heading": "Nhà cung cấp khả dụng",
       "search": "Tìm nhà cung cấp",
       "noMatch": "Không có nhà cung cấp nào khớp.",
       "allConnected": "Tất cả nhà cung cấp đã được kết nối."
+    },
+    "tabs": {
+      "providers": "Nhà cung cấp",
+      "defaults": "Mặc định",
+      "defaultsDescription": "Mô hình dùng cho cuộc trò chuyện mới, việc nhanh và nhập bằng giọng nói."
     }
   },
   "fastModel": {

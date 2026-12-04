@@ -3,17 +3,18 @@ import { type DesktopBridge } from "@workspace/shared";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "@workspace/ui/components/field";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { RotateCcwIcon, WrenchIcon } from "lucide-react";
+import { RotateCcwIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { isWebApp } from "@/lib/bridge";
 
+import { BackgroundSection } from "@/components/settings/background-section";
 import { ConfigBundleGroup } from "@/components/settings/config-bundle-group";
 import { DiagnosticsGroup } from "@/components/settings/diagnostics-group";
 import { SectionHeading } from "@/components/settings/section-heading";
-import { useSettingsSubPage } from "@/components/settings/settings-subpage";
+import { TabbedSection } from "@/components/settings/tabbed-section";
 import { ToolsSection } from "@/components/settings/tools-section";
 import { describeUpdate, updateAction } from "@/components/update-actions";
 import { useUpdateStore } from "@/stores/update-store";
@@ -80,42 +81,56 @@ function AgentField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-/** The tools page, one step in from Advanced. */
-function ToolsPage({ bridge }: { bridge: DesktopBridge }) {
-  const { t } = useTranslation("settings");
-  useSettingsSubPage(t("advanced.tools.title"));
-  return <ToolsSection bridge={bridge} />;
-}
-
+type AdvancedTab = "background" | "tools" | "system";
 /**
- * Settings › Advanced: tools, updates, the setup bundle and the log, away from the everyday pages.
- * A phone gets only the tools; the rest belongs to the computer.
+ * Settings › Advanced: the app itself, running in the background, and the tools (updates, the setup
+ * bundle, the log), away from the everyday pages. A phone gets no system tab: it belongs to the
+ * computer.
  */
-export function AdvancedSection({ bridge }: { bridge: DesktopBridge }) {
+export function AdvancedSection({
+  bridge,
+  initialTab,
+}: {
+  bridge: DesktopBridge;
+  initialTab?: string;
+}) {
   const { t } = useTranslation("settings");
-  const [tools, setTools] = React.useState(false);
-  if (tools) return <ToolsPage bridge={bridge} />;
   return (
-    <div className="flex flex-col gap-6">
-      <SectionHeading title={t("advanced.title")} description={t("advanced.description")} />
-      <Field orientation="horizontal">
-        <FieldContent>
-          <FieldTitle>{t("advanced.tools.title")}</FieldTitle>
-          <FieldDescription>{t("advanced.tools.description")}</FieldDescription>
-        </FieldContent>
-        <Button variant="outline" onClick={() => setTools(true)}>
-          <WrenchIcon />
-          {t("advanced.tools.open")}
-        </Button>
-      </Field>
-      {!isWebApp && (
-        <>
-          <UpdatesField bridge={bridge} />
-          <AgentField bridge={bridge} />
-          <ConfigBundleGroup bridge={bridge} />
-          <DiagnosticsGroup bridge={bridge} />
-        </>
-      )}
-    </div>
+    <TabbedSection<AdvancedTab>
+      initialTab={initialTab}
+      id="advanced"
+      tabs={[
+        ...(isWebApp
+          ? []
+          : [
+              {
+                value: "system" as const,
+                label: t("advanced.tabs.system"),
+                content: (
+                  <div className="flex flex-col gap-6">
+                    <SectionHeading
+                      title={t("advanced.tabs.system")}
+                      description={t("advanced.description")}
+                    />
+                    <UpdatesField bridge={bridge} />
+                    <AgentField bridge={bridge} />
+                    <ConfigBundleGroup bridge={bridge} />
+                    <DiagnosticsGroup bridge={bridge} />
+                  </div>
+                ),
+              },
+            ]),
+        {
+          value: "background",
+          label: t("advanced.tabs.background"),
+          content: <BackgroundSection bridge={bridge} />,
+        },
+        {
+          value: "tools",
+          label: t("advanced.tabs.tools"),
+          content: <ToolsSection bridge={bridge} />,
+        },
+      ]}
+    />
   );
 }

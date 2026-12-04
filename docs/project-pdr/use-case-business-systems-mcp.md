@@ -4,7 +4,7 @@
 
 ## Configure
 
-- **Settings › MCP servers** adds, edits, removes, enables/disables servers, shows status, reconnects, and signs in/out of OAuth servers.
+- **Settings › Plugins › Connectors** adds, edits, removes, enables/disables servers, shows status, reconnects, and signs in/out of OAuth servers.
 - A raw JSON editor accepts configurations pasted from Claude Desktop or Cursor; the file is `<user-data>/agent/mcp.json` (`mcpServers` format). Keys the app does not edit (`oauth`, `toolExposure`, …) are preserved on save (`packages/agent-core/src/mcp.ts`).
 - `exposure: "direct"` declares tools to the model; the default `codemode` lets the model call them from a sandboxed script, suited to large servers.
 - `trusted: true` on a server (the **Trust this server's read-only labels** switch, off by default) makes the app believe the tools the server marks read-only. Leave it off unless you trust who runs the server.

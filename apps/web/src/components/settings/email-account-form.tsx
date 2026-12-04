@@ -17,10 +17,11 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { ArrowLeftIcon, ExternalLinkIcon, PlugZapIcon } from "lucide-react";
+import { ExternalLinkIcon, PlugZapIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { SubPageHeader } from "@/components/settings/editor-shell";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import {
@@ -92,19 +93,16 @@ export function EmailAccountForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label={t("email.back")} onClick={onDone}>
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {account
-              ? t("email.editTitle", { name: account.label ?? account.address })
-              : t("email.addTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("email.intro")}</p>
-        </div>
-      </header>
+      <SubPageHeader
+        title={
+          account
+            ? t("email.editTitle", { name: account.label ?? account.address })
+            : t("email.addTitle")
+        }
+        subtitle={t("email.intro")}
+        backLabel={t("email.back")}
+        onBack={onDone}
+      />
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
         <FieldGroup>
           <Field>

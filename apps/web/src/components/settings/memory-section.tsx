@@ -42,6 +42,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { MoreList } from "@/components/settings/more-list";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { SectionHeading } from "@/components/settings/section-heading";
@@ -358,9 +359,12 @@ export function MemorySection({ bridge }: { bridge: DesktopBridge }) {
         <>
           {lists.map((group) => (
             <div key={group.id ?? "global"} className="flex flex-col gap-2.5">
-              <h3 className="text-sm font-medium text-muted-foreground">{group.title}</h3>
-              <ItemGroup>
-                {group.entries.map((entry) => (
+              <h3 className="text-xs font-medium text-muted-foreground">{group.title}</h3>
+              <MoreList
+                items={group.entries}
+                searchText={(entry) => entry.text}
+                container={(rows) => <ItemGroup>{rows}</ItemGroup>}
+                render={(entry) => (
                   <NoteRow
                     key={entry.id}
                     bridge={bridge}
@@ -374,8 +378,8 @@ export function MemorySection({ bridge }: { bridge: DesktopBridge }) {
                       })
                     }
                   />
-                ))}
-              </ItemGroup>
+                )}
+              />
             </div>
           ))}
           <p className="text-xs text-muted-foreground">
@@ -410,8 +414,11 @@ export function WorkspaceMemoryGroup({
       ) : (
         <>
           {entries.length > 0 && (
-            <ItemGroup>
-              {entries.map((entry) => (
+            <MoreList
+              items={entries}
+              searchText={(entry) => entry.text}
+              container={(rows) => <ItemGroup>{rows}</ItemGroup>}
+              render={(entry) => (
                 <NoteRow
                   key={entry.id}
                   bridge={bridge}
@@ -425,8 +432,8 @@ export function WorkspaceMemoryGroup({
                     })
                   }
                 />
-              ))}
-            </ItemGroup>
+              )}
+            />
           )}
           {draft ? (
             <NoteForm

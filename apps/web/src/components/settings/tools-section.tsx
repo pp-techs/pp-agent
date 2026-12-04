@@ -267,7 +267,7 @@ function ToolGroup({
   const { t } = useTranslation("extensions");
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-muted-foreground uppercase">
+      <h3 className="text-xs font-medium text-muted-foreground">
         <CollapsibleTrigger
           className={cn(
             "flex w-full cursor-pointer items-center gap-1.5 rounded-lg text-left outline-none",

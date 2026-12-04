@@ -4,7 +4,7 @@
 
 ## Agent fields
 
-Name, emoji icon, description, instructions (rules), tools subset, MCP servers subset, skills subset, own model, starter prompts. Agents export and import as `.json` files (`ppAgentExport: 1`). The working folder belongs to the workspace, not the agent. See limits in `business-rules.md`.
+Name, emoji icon, description, instructions (rules), tools subset, connections (MCP servers) subset, skills subset, plugins, own model, starter prompts. The editor groups them in tabs (General, Instructions, Abilities, with tools under Advanced) and saves them together with one Save button. Agents export and import as `.json` files (`ppAgentExport: 1`). The working folder belongs to the workspace, not the agent. See limits in `business-rules.md`.
 
 ## Build
 

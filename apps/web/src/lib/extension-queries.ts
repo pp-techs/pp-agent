@@ -160,7 +160,7 @@ function withAccount<A extends { id: string }>(list: A[] | undefined, account: A
     : [...rest, account];
 }
 
-/** Mutations of Settings › Background; each stores the status it returns. */
+/** Mutations of Settings › Advanced › Background; each stores the status it returns. */
 export function useBackgroundCommands(bridge: DesktopBridge) {
   const queryClient = useQueryClient();
   const setInstalled = useMutation({

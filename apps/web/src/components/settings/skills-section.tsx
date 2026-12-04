@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { MoreList } from "@/components/settings/more-list";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { ImportSkillSourceModal } from "@/components/modals/import-skill-source-modal";
 import { SectionHeading } from "@/components/settings/section-heading";
@@ -262,16 +263,19 @@ export function SkillsSection({ bridge }: { bridge: DesktopBridge }) {
               components={{ kbd: <Kbd className="font-mono" /> }}
             />
           </p>
-          <ItemGroup>
-            {list.map((skill) => (
+          <MoreList
+            items={list}
+            searchText={(skill) => `${skill.name} ${skill.description}`}
+            container={(rows) => <ItemGroup>{rows}</ItemGroup>}
+            render={(skill) => (
               <SkillRow
                 key={skill.name}
                 bridge={bridge}
                 skill={skill}
                 onEdit={() => setView({ kind: "edit", name: skill.name })}
               />
-            ))}
-          </ItemGroup>
+            )}
+          />
         </>
       )}
     </div>

@@ -37,7 +37,7 @@ Coding agents are powerful but built for developers. PP Agent puts the same engi
 - **Memory, checklists, helpers.** The agent keeps notes between chats (view and edit them in **Settings › Memory**), tracks multi-step work in a checklist, and hands research to a read-only helper.
 - **Scheduled tasks.** Run a prompt daily, weekly, or at an interval; each run is saved as a chat. Actions that need approval are skipped, since nobody is there to approve them.
 - **Voice input.** Dictate into the message box: a whisper model on your own computer, or a speech-to-text service you choose.
-- **Background and Telegram.** **Settings › Background** keeps the agent running after you close or quit the app (it starts when you sign in), and **Settings › Channels** lets you chat with it from Telegram or Zalo: pair your account with a one-time code, and approvals are asked in the chat. Scheduled tasks keep running too.
+- **Background and Telegram.** **Settings › Advanced › Background** keeps the agent running after you close or quit the app (it starts when you sign in), and **Settings › Channels** lets you chat with it from Telegram or Zalo: pair your account with a one-time code, and approvals are asked in the chat. Scheduled tasks keep running too.
 - **Remote access.** **Settings › Remote access** opens PP Agent in the web browser of your phone or another computer on the same Wi-Fi: scan the QR code to pair, then chat, attach photos and files, and answer approvals from a layout built for small screens. The same section, **Work on another computer**, opens another computer's PP Agent in a window of its own. Off by default; it is not encrypted, so use it on networks you trust. Settings that let the agent run programs without asking stay on the computer.
 - **Desktop.** Notifications when an answer is ready, an optional tray icon, and a global shortcut.
 - **Languages.** English and Tiếng Việt, chosen in **Settings › General** or following your system language. Errors, approvals, and dialogs are translated too.
@@ -67,7 +67,7 @@ The app checks for new versions on start and under **Settings → General → Up
 ## Getting started
 
 1. Open **Settings › Models** and connect a provider with your API key, or add your team's gateway (URL, key, models).
-2. Optionally add business systems in **Settings › MCP servers** and create agents in **Settings › Agents**.
+2. Optionally add business systems in **Settings › Plugins › Connectors** and create agents in **Settings › Agents**.
 3. Pick an agent in the top bar and start chatting. Type `/` for commands and skills.
 
 The agent works in `~/Documents/PP Agent` unless an agent has its own folder. Settings, encrypted keys, skills, MCP configuration, and conversations live in the app's data folder (`~/Library/Application Support/PP Agent` on macOS, `%APPDATA%\PP Agent` on Windows, `~/.config/PP Agent` on Linux); see [Data storage](docs/architecture/data-storage.md).

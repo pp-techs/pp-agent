@@ -16,7 +16,7 @@ Sau khi nói, PP Agent điền văn bản vào ô tin nhắn. Bạn xem lại r�
 
 PP Agent có thể báo khi câu trả lời xong, kể cả khi cửa sổ đang ở phía sau.
 
-- Bật trong **Cài đặt › Chung**.
+- Bật trong **Cài đặt › Chung › Ứng dụng**.
 - Trên Mac, cho phép thông báo khi máy hỏi.
 
 ## Biểu tượng khay và phím tắt

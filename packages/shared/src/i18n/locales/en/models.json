@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Models",
-    "description": "Connect AI providers with an API key, add your team's own gateway, and choose the models the app and its voice input use.",
+    "description": "Connect AI providers with an API key to start chatting.",
     "connected": {
       "heading": "Connected",
       "emptyTitle": "No providers connected",
@@ -10,13 +10,19 @@
     "gateways": {
       "heading": "Custom gateways",
       "add": "Add gateway",
-      "hint": "A gateway is an OpenAI- or Anthropic-compatible address your team runs or buys."
+      "hint": "A gateway is an OpenAI- or Anthropic-compatible address your team runs or buys.",
+      "empty": "No gateways yet."
     },
     "available": {
       "heading": "Available providers",
       "search": "Search providers",
       "noMatch": "No providers match.",
       "allConnected": "Every provider is connected."
+    },
+    "tabs": {
+      "providers": "Providers",
+      "defaults": "Defaults",
+      "defaultsDescription": "The models new chats, quick tasks, and voice input use."
     }
   },
   "fastModel": {

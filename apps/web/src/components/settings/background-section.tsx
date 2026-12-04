@@ -86,7 +86,7 @@ function ServiceCard({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-/** Settings › Background: keep the agent running after the window is closed or the app is quit. */
+/** Settings › Advanced › Background: keep the agent running after the window is closed or the app is quit. */
 export function BackgroundSection({ bridge }: { bridge: DesktopBridge }) {
   const { t } = useTranslation("settings");
   return (
