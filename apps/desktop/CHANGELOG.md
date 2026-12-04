@@ -1,5 +1,13 @@
 # @workspace/desktop
 
+## 0.42.0
+
+### Minor Changes
+
+- 6fe1a9a: Connectors has two new cards: Canva, and Metabase for your company's own Metabase address.
+- 6fe1a9a: Installers built with a Google client offer the Google connectors: Gmail, Calendar, Drive, Docs, Sheets, Slides and Chat.
+- 6fe1a9a: Connectors now has tabs that filter the services by category, and a connected card shows a one-line status, with its accounts in a Details dialog. There are also new Google Slides and Google Chat cards.
+
 ## 0.41.0
 
 ### Minor Changes
