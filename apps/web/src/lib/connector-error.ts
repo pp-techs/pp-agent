@@ -40,9 +40,14 @@ export function scrubDiagnostics(text: string): string {
       // Query strings and fragments carry codes, states and keys.
       .replace(/(https?:\/\/[^\s"'<>?#]+)[?#][^\s"'<>]*/gi, "$1?[redacted]")
       .replace(/(https?:\/\/)[^/\s"'@]+@/gi, "$1[redacted]@")
+      // Any length: a short password is still a password. A quoted value goes whole.
       .replace(
-        /(["']?(?:access_token|refresh_token|id_token|client_secret|code|code_verifier|api_?key|token|password|secret)["']?\s*[:=]\s*["']?)[^"'\s,&}]{6,}/gi,
+        /(["']?\b(?:x-)?(?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|code[_-]?verifier|api[_-]?key|auth[_-]?token|token|password|passwd|secret|cookie)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^"'\s,&}]+)/gi,
         "$1[redacted]",
+      )
+      // `code` alone is a common word ("status code 401"): only as a field or a parameter.
+      .replace(/(["']code["']\s*:\s*)(?:"[^"]*"|'[^']*')|(\bcode=)[^\s&"']+/gi, (_, field, param) =>
+        field ? `${field}"[redacted]"` : `${param}[redacted]`,
       )
       .replace(/\b(?:GOCSPX-|ya29\.|gh[pousr]_|github_pat_|sk-)[A-Za-z0-9_\-.]+/g, "[redacted]")
       // A long run of token characters is a credential more often than a word.
@@ -72,10 +77,7 @@ export function connectorDiagnostics(input: {
       `platform: ${globalThis.navigator?.userAgent ?? "unknown"}`,
       `connector: ${connector ?? "custom"}`,
       `transport: ${settings.transport}`,
-      // The host says which service it is; the path and a company's own address stay out.
-      ...(settings.url && URL.canParse(settings.url)
-        ? [`host: ${new URL(settings.url).host}`]
-        : []),
+      // No address: a custom one is often a company's own. The preset already names the service.
       `state: ${server.state}`,
       `tools: ${server.toolCount}`,
       `kind: ${error ? connectorErrorKind(error) : "none"}`,

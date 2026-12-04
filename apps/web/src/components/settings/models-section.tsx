@@ -916,10 +916,8 @@ export function ModelsSection({
         provider.name.toLowerCase().includes(query) ||
         provider.id.toLowerCase().includes(query)),
   );
-  // Connected gateways already show their own card above, with the same Edit action.
-  const connectedIds = new Set(connected.map((provider) => provider.id));
+  // The Gateways tab lists every gateway, connected or not: it is where they are managed.
   const allGateways = gateways.data ?? [];
-  const gatewayList = allGateways.filter((gateway) => !connectedIds.has(gateway.id));
   const editedGateway = allGateways.find((gateway) => gateway.id === editing);
 
   return (
@@ -1006,11 +1004,11 @@ export function ModelsSection({
                   </Button>
                 </SectionHeading>
                 <section className="flex flex-col gap-2">
-                  {gatewayList.length === 0 ? (
+                  {allGateways.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("section.gateways.empty")}</p>
                   ) : (
                     <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-                      {gatewayList.map((gateway) => (
+                      {allGateways.map((gateway) => (
                         <GatewayRow
                           key={gateway.id}
                           gateway={gateway}

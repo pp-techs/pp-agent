@@ -7,7 +7,7 @@
     "trust": "Plugin do người khác viết. Skill hướng dẫn Agent phải làm gì và có thể kèm script; kết nối gửi dữ liệu tới dịch vụ của chúng. Chỉ thêm những gì bạn tin tưởng.",
     "install": "Thêm",
     "installed": "Đã thêm",
-    "added": "Đã thêm {{name}}. Kết nối cần đăng nhập nằm trong mục Connectors.",
+    "added": "Đã thêm {{name}}. Kết nối cần đăng nhập nằm trong mục Kết nối.",
     "installedAs": "Bạn đã có một plugin cùng tên, nên gói này được thêm với tên {{name}}.",
     "scope": {
       "title": "Dùng {{name}} ở đâu?",

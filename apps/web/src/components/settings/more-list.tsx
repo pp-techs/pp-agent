@@ -50,6 +50,8 @@ export function MoreList<T>({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            // Inside an editor's form, Enter would save it.
+            onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
             placeholder={t("list.search", { count: items.length })}
             aria-label={t("actions.search")}
             className="pl-9"

@@ -214,9 +214,15 @@ function SettingsPanes({
 }) {
   const { t } = useTranslation(["settings", "common"]);
   const isMobile = useIsMobile();
-  const [active, setActive] = React.useState<SettingsSection | null>(
+  // The tab asked for when Settings opened applies to the first section shown, once.
+  const [askedTab, setAskedTab] = React.useState(initialTab);
+  const [active, setActiveSection] = React.useState<SettingsSection | null>(
     initialSection ?? (isMobile ? null : DEFAULT_SECTION),
   );
+  const setActive = (section: SettingsSection | null) => {
+    setAskedTab(undefined);
+    setActiveSection(section);
+  };
   const [subPage, setSubPage] = React.useState<string | null>(null);
   // Bumped by the breadcrumb to remount the section, which returns it to its list.
   const [resetCount, setResetCount] = React.useState(0);
@@ -234,7 +240,7 @@ function SettingsPanes({
               aria-label={t("modal.back")}
               onClick={() => {
                 // A sub page (an editor, a channel) goes back to its section first.
-                if (subPage !== null) setResetCount((count) => count + 1);
+                if (subPage !== null) (setAskedTab(undefined), setResetCount((count) => count + 1));
                 else setActive(null);
               }}
             >
@@ -263,7 +269,7 @@ function SettingsPanes({
                   <current.Component
                     key={`${current.id}-${resetCount}`}
                     bridge={bridge}
-                    initialTab={initialTab}
+                    initialTab={askedTab}
                   />
                 </React.Suspense>
               </SettingsSubPageProvider>
@@ -334,17 +340,13 @@ function SettingsPanes({
           <SettingsBreadcrumb
             section={t(`modal.sections.${shown.id}`)}
             subPage={subPage}
-            onSectionClick={() => setResetCount((count) => count + 1)}
+            onSectionClick={() => (setAskedTab(undefined), setResetCount((count) => count + 1))}
           />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
           <SettingsSubPageProvider value={setSubPage}>
             <React.Suspense fallback={<SectionFallback />}>
-              <Component
-                key={`${shown.id}-${resetCount}`}
-                bridge={bridge}
-                initialTab={initialTab}
-              />
+              <Component key={`${shown.id}-${resetCount}`} bridge={bridge} initialTab={askedTab} />
             </React.Suspense>
           </SettingsSubPageProvider>
         </div>

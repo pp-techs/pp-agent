@@ -33,6 +33,16 @@ const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 const MAX_NAME_LENGTH = 64;
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const decoder = new TextDecoder();
+/** Written into each skill folder a plugin installs, with the plugin's id. */
+const OWNER_FILE = ".pp-plugin";
+
+function ownerOf(folder: string): string | null {
+  try {
+    return readFileSync(join(folder, OWNER_FILE), "utf8").trim();
+  } catch {
+    return null;
+  }
+}
 
 type Files = Map<string, Uint8Array>;
 type JsonObject = Record<string, unknown>;
@@ -95,6 +105,20 @@ function cleanScope(scope: PluginScope | undefined): PluginScope {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** `name` with `-<n>` at its end, still within the length limit. */
+function numbered(name: string, n: number): string {
+  const tail = `-${n}`;
+  return `${name.slice(0, MAX_NAME_LENGTH - tail.length).replace(/-+$/, "")}${tail}`;
+}
+
+/** `<base>-<tail>` within the length limit: the base is shortened, never the tail. */
+function joined(base: string, tail: string): string {
+  const end = slug(tail);
+  const room = MAX_NAME_LENGTH - end.length - 1;
+  if (room < 1) return end;
+  return `${slug(base).slice(0, room).replace(/-+$/, "")}-${end}`;
+}
 
 function slug(value: string): string {
   return value
@@ -159,7 +183,7 @@ function skillsOf(files: Files, manifest: JsonObject): PluginSkill[] {
  * plugin's name goes in front, as Claude's `plugin:skill` does; Pi allows no colon in a name.
  */
 function scopedName(plugin: string, skill: string): string {
-  return skill === plugin || skill.startsWith(`${plugin}-`) ? skill : slug(`${plugin}-${skill}`);
+  return skill === plugin || skill.startsWith(`${plugin}-`) ? skill : joined(plugin, skill);
 }
 
 /**
@@ -167,7 +191,16 @@ function scopedName(plugin: string, skill: string): string {
  * (`/plugin:skill`).
  */
 function scopeSkills(plugin: string, id: string, skills: readonly PluginSkill[]): PluginSkill[] {
-  const renamed = new Map(skills.map((skill) => [skill.name, scopedName(id, skill.name)]));
+  // Shortened names can meet: each skill keeps a name of its own.
+  const used = new Set<string>();
+  const renamed = new Map(
+    skills.map((skill) => {
+      let name = scopedName(id, skill.name);
+      for (let n = 2; used.has(name); n++) name = numbered(scopedName(id, skill.name), n);
+      used.add(name);
+      return [skill.name, name];
+    }),
+  );
   const mention = new RegExp(`(?<![\\w/-])/${plugin}:([a-z0-9-]+)`, "g");
   return skills.map((skill) => {
     const name = renamed.get(skill.name) ?? skill.name;
@@ -333,14 +366,16 @@ function pluginId(
   );
   if (same) return { id: same[0], installed: true };
   if (!Object.hasOwn(registry, name)) return { id: name, installed: false };
-  const owned = slug(`${name}-${parseSkillSource(source).owner}`);
+  const owned = joined(name, parseSkillSource(source).owner);
   let id = owned;
-  for (let n = 2; Object.hasOwn(registry, id); n++) id = slug(`${owned}-${n}`);
+  for (let n = 2; Object.hasOwn(registry, id); n++) id = numbered(owned, n);
   return { id, installed: false };
 }
 
 /** Installed plugins: their skills go into the skill library, their servers into mcp.json. */
 export class PluginLibrary {
+  /** Installs, removals and scope changes, one after another: each reads and writes plugins.json. */
+  private queue: Promise<unknown> = Promise.resolve();
   /** The last repository looked at, so that what gets installed is what was shown. */
   private previewed: { source: string; download: SkillDownload } | null = null;
 
@@ -383,7 +418,17 @@ export class PluginLibrary {
     };
   }
 
-  async setScope(name: string, scope: PluginScope): Promise<void> {
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  setScope(name: string, scope: PluginScope): Promise<void> {
+    return this.serial(() => this.applyScope(name, scope));
+  }
+
+  private async applyScope(name: string, scope: PluginScope): Promise<void> {
     const registry = await this.read();
     const plugin = Object.hasOwn(registry, name) ? registry[name] : undefined;
     if (!plugin) throw new Error(t("plugins.notFound", { name }));
@@ -416,7 +461,16 @@ export class PluginLibrary {
    * Installs one plugin. A skill or server the person already has is kept as it is and not
    * counted as the plugin's, so removing the plugin leaves it.
    */
-  async install(
+  install(
+    source: string,
+    name: string,
+    disabled: readonly string[],
+    scope?: PluginScope,
+  ): Promise<void> {
+    return this.serial(() => this.installNow(source, name, disabled, scope));
+  }
+
+  private async installNow(
     source: string,
     name: string,
     disabled: readonly string[],
@@ -434,6 +488,8 @@ export class PluginLibrary {
     const registry = await this.read();
     const { id, installed } = pluginId(registry, name, source);
     if (installed) throw new Error(t("plugins.alreadyInstalled", { name }));
+    // A broken mcp.json would stop the install halfway, after the skills were written.
+    const existing = this.mcp.servers();
 
     const root = join(this.agentDir, "plugins", id);
     await rm(root, { recursive: true, force: true });
@@ -463,11 +519,11 @@ export class PluginLibrary {
             : data,
         ]),
       );
+      files.set(OWNER_FILE, new TextEncoder().encode(id));
       await writeFiles(target, files);
       added.skills.push(skill.name);
     }
 
-    const existing = this.mcp.servers();
     const names = new Set(existing.map((entry) => entry.settings.name));
     const trim = (url: string | undefined) => url?.replace(/\/+$/, "");
     const urls = new Set(existing.map((entry) => trim(entry.settings.url)));
@@ -482,8 +538,9 @@ export class PluginLibrary {
         if (used) added.servers.push(used);
         continue;
       }
-      let serverName = names.has(server.name) ? `${id}-${server.name}` : server.name;
-      for (let n = 2; names.has(serverName); n++) serverName = `${id}-${server.name}-${n}`;
+      const own = joined(id, server.name);
+      let serverName = names.has(server.name) ? own : server.name;
+      for (let n = 2; names.has(serverName); n++) serverName = numbered(own, n);
       this.mcp.saveServer(undefined, {
         name: serverName,
         description: plugin.description,
@@ -500,12 +557,19 @@ export class PluginLibrary {
   }
 
   /** Removes what the plugin added. A server the person has since pointed elsewhere stays. */
-  async remove(name: string): Promise<void> {
+  remove(name: string): Promise<void> {
+    return this.serial(() => this.removeNow(name));
+  }
+
+  private async removeNow(name: string): Promise<void> {
     const registry = await this.read();
     const plugin = Object.hasOwn(registry, name) ? registry[name] : undefined;
     if (!plugin) throw new Error(t("plugins.notFound", { name }));
-    for (const skill of plugin.skills)
-      await rm(join(this.skills.dir, skill), { recursive: true, force: true });
+    // A skill the person deleted and made again under the same name is theirs: it has no mark.
+    for (const skill of plugin.skills) {
+      const folder = join(this.skills.dir, skill);
+      if (ownerOf(folder) === name) await rm(folder, { recursive: true, force: true });
+    }
     const servers = new Map(
       this.mcp.servers().map((entry) => [entry.settings.name, entry.settings.url]),
     );
@@ -536,8 +600,9 @@ export class PluginLibrary {
 
   private async write(plugins: Record<string, Installed>): Promise<void> {
     const file = join(this.agentDir, "plugins.json");
-    await writeFile(`${file}.tmp`, `${JSON.stringify({ plugins }, null, 2)}\n`);
-    await rename(`${file}.tmp`, file);
+    const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(temporary, `${JSON.stringify({ plugins }, null, 2)}\n`);
+    await rename(temporary, file);
   }
 }
 

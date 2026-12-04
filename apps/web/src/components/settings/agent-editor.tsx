@@ -128,6 +128,7 @@ function ChecklistField({
   emptyText,
   selected,
   onChange,
+  hidden,
 }: {
   id: string;
   legend: string;
@@ -140,9 +141,11 @@ function ChecklistField({
   emptyText: string;
   selected: string[] | null;
   onChange: (selected: string[] | null) => void;
+  /** Names shown elsewhere (a plugin's): not listed here, not even as "not installed". */
+  hidden?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation("agents");
-  const known = new Set(options.map((option) => option.name));
+  const known = new Set([...options.map((option) => option.name), ...(hidden ?? [])]);
   // What was chosen when the page opened comes first; rows do not move while they are ticked.
   const [first] = React.useState(() => new Set(selected ?? []));
   const rows: ChecklistOption[] = [
@@ -180,7 +183,10 @@ function ChecklistField({
           }}
         >
           <ToggleGroupItem value="all">{t("agentEditor.checklist.all")}</ToggleGroupItem>
-          <ToggleGroupItem value="some">{t("agentEditor.checklist.some")}</ToggleGroupItem>
+          {/* Choosing starts from every item, so it waits for the list. */}
+          <ToggleGroupItem value="some" disabled={loading || error !== null}>
+            {t("agentEditor.checklist.some")}
+          </ToggleGroupItem>
         </ToggleGroup>
       }
     >
@@ -461,8 +467,13 @@ function AgentForm({
         memory,
       },
       {
-        onSuccess: (saved) => {
-          pluginToggles.apply(saved.id);
+        onSuccess: async (saved) => {
+          try {
+            await pluginToggles.apply(saved.id);
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : String(error));
+            return;
+          }
           toast.success(t("agentEditor.saved", { name: saved.name }));
           onDone();
         },
@@ -617,6 +628,7 @@ function AgentForm({
               emptyText={t("agentEditor.skills.empty")}
               selected={skills}
               onChange={setSkills}
+              hidden={fromPlugins.skills}
             />
             <ChecklistField
               id="agent-mcp"
@@ -637,6 +649,7 @@ function AgentForm({
               emptyText={t("agentEditor.mcp.empty")}
               selected={mcpServers}
               onChange={setMcpServers}
+              hidden={fromPlugins.servers}
             />
             <Collapsible defaultOpen={tools !== null} className="flex flex-col gap-3">
               <CollapsibleTrigger className="group flex items-center gap-2 text-left text-sm font-medium">

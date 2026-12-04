@@ -47,9 +47,16 @@ describe("connector errors", () => {
       connector: "gmail",
       now: new Date(0),
     });
-    expect(text).toContain("host: gmailmcp.googleapis.com\n");
+    expect(text).not.toContain("googleapis.com");
     expect(text).toContain("kind: refused");
     expect(text).toContain("version: 1.2.3");
     expect(text).not.toContain("gmail-work");
+  });
+  test("removes short secrets, header keys and quoted values", () => {
+    const text = scrubDiagnostics(
+      '{"password":"abc"} X-API-Key: abcdef1234567890 secret=\'two words\' status code 401 ?x code=xyz',
+    );
+    expect(text).not.toMatch(/abc"|abcdef|two words|xyz/);
+    expect(text).toContain("status code 401");
   });
 });

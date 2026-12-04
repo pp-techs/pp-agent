@@ -1161,14 +1161,17 @@ export class AgentHost {
           command.scope,
         );
         this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
         return services.plugins.list();
       case "set_plugin_scope":
         await services.plugins.setScope(command.name, command.scope);
         this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
         return services.plugins.list();
       case "remove_plugin":
         await services.plugins.remove(command.name);
         this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
         return services.plugins.list();
 
       case "list_mcp_servers":
@@ -3596,7 +3599,8 @@ export class AgentHost {
     const services = this.services;
     if (!services) return { trusted: [], denied: [] };
     return {
-      trusted: [services.skills.dir],
+      // A plugin's skills read the files kept with the plugin (`${CLAUDE_PLUGIN_ROOT}`).
+      trusted: [services.skills.dir, join(services.paths.agentDir, "plugins")],
       denied: deniedFolders(dirname(services.paths.settingsFile)),
     };
   }
@@ -5988,6 +5992,15 @@ export class AgentHost {
   }
 
   /** Releases the chat's session (the conversation stays on disk). */
+  /**
+   * Chats keep their session between messages, with the skills and connections it loaded. After a
+   * plugin change, the chats that are not answering are closed, so their next message opens them
+   * with what the plugins now allow.
+   */
+  private refreshIdleChats(): void {
+    for (const [chatKey, chat] of [...this.chats]) if (chat.turn === null) this.closeChat(chatKey);
+  }
+
   private closeChat(chatKey: string): void {
     const chat = this.chats.get(chatKey);
     if (!chat) return;

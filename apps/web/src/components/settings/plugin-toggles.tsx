@@ -31,12 +31,15 @@ export function usePluginToggles(
   const setScope = useSetPluginScope(bridge);
   const [ticks, setTicks] = React.useState<Record<string, boolean>>({});
 
-  function apply(savedId: string) {
+  const tick = (name: string) => (Object.hasOwn(ticks, name) ? ticks[name] : undefined);
+
+  /** Saves the ticks for `savedId`, one plugin after another (each rewrites plugins.json). */
+  async function apply(savedId: string) {
     for (const plugin of plugins.data ?? []) {
-      const ticked = ticks[plugin.name];
+      const ticked = tick(plugin.name);
       if (ticked === undefined || ticked === plugin.scope[kind].includes(savedId)) continue;
       const others = plugin.scope[kind].filter((entry) => entry !== savedId);
-      setScope.mutate({
+      await setScope.mutateAsync({
         name: plugin.name,
         scope: { ...plugin.scope, [kind]: ticked ? [...others, savedId] : others },
       });
@@ -85,7 +88,7 @@ export function usePluginToggles(
               id={`${kind}-plugin-${plugin.name}`}
               label={plugin.name}
               description={plugin.description}
-              checked={ticks[plugin.name] ?? (id !== undefined && plugin.scope[kind].includes(id))}
+              checked={tick(plugin.name) ?? (id !== undefined && plugin.scope[kind].includes(id))}
               onCheckedChange={(checked) =>
                 setTicks((current) => ({ ...current, [plugin.name]: checked }))
               }
@@ -98,8 +101,8 @@ export function usePluginToggles(
 
   const changed = (plugins.data ?? []).some(
     (plugin) =>
-      ticks[plugin.name] !== undefined &&
-      ticks[plugin.name] !== (id !== undefined && plugin.scope[kind].includes(id)),
+      tick(plugin.name) !== undefined &&
+      tick(plugin.name) !== (id !== undefined && plugin.scope[kind].includes(id)),
   );
   return { plugins: plugins.data ?? [], group, apply, changed };
 }

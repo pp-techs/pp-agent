@@ -122,7 +122,8 @@ function AddPlugin({ bridge }: { bridge: DesktopBridge }) {
   function look(event: React.FormEvent) {
     event.preventDefault();
     const wanted = source.trim();
-    if (!wanted || preview.isPending) return;
+    // Looking again mid-install would swap the list under the plugin being added.
+    if (!wanted || preview.isPending || install.isPending) return;
     install.reset();
     setFound(null);
     preview.mutate(wanted, { onSuccess: (result) => setFound({ source: wanted, result }) });
@@ -171,7 +172,11 @@ function AddPlugin({ bridge }: { bridge: DesktopBridge }) {
           autoComplete="off"
           spellCheck={false}
         />
-        <Button type="submit" variant="outline" disabled={!source.trim() || preview.isPending}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!source.trim() || preview.isPending || install.isPending}
+        >
           {preview.isPending && <Spinner />}
           {t("plugins.find")}
         </Button>
@@ -213,6 +218,8 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
 
   function usedIn({ scope }: PluginSummary) {
     if (scope.everywhere) return t("plugins.scope.everywhere");
+    // Until both lists arrive, "nowhere" could be wrong.
+    if (agents.isPending || workspaces.isPending) return null;
     const names = [
       ...(agents.data ?? []).filter((agent) => scope.agents.includes(agent.id)),
       ...(workspaces.data ?? []).filter((workspace) => scope.workspaces.includes(workspace.id)),
@@ -263,7 +270,9 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
                 {plugin.description && <ItemDescription>{plugin.description}</ItemDescription>}
                 <span className="truncate text-xs text-muted-foreground">{plugin.source}</span>
                 <Contents skills={plugin.skills.length} servers={plugin.servers.length} />
-                <span className="text-xs text-muted-foreground">{usedIn(plugin)}</span>
+                {usedIn(plugin) && (
+                  <span className="text-xs text-muted-foreground">{usedIn(plugin)}</span>
+                )}
               </ItemContent>
               {!isWebApp && (
                 <ItemActions>

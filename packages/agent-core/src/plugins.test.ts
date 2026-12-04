@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
@@ -161,6 +161,34 @@ describe("plugins", () => {
 
     await plugins.setScope("office", { everywhere: true, agents: [], workspaces: [] });
     expect(plugins.access("other", "default").skill("office-minutes")).toBe(true);
+  });
+
+  test("long names stay unique and within the limit", async () => {
+    const long = "a".repeat(64);
+    const plugin = () =>
+      library({
+        ".claude-plugin/plugin.json": JSON.stringify({ name: long }),
+        "skills/plan/SKILL.md": "---\nname: plan\ndescription: Plan\n---\nx",
+        "skills/review/SKILL.md": "---\nname: review\ndescription: Review\n---\nx",
+      });
+    const first = await plugin().preview("one/repo");
+    expect(new Set(first.plugins[0]?.skills).size).toBe(2);
+    await plugin().install("one/repo", long, []);
+    const second = await plugin().preview("two/repo");
+    const id = second.plugins[0]?.installedAs ?? "";
+    expect(id).not.toBe(long);
+    expect(id.length).toBeLessThanOrEqual(64);
+  });
+
+  test("keeps a skill the person made again under a plugin skill's name", async () => {
+    const plugins = library(MARKETPLACE);
+    await plugins.install("o/repo", "office", []);
+    rmSync(join(dir, "skills", "office-minutes"), { recursive: true });
+    mkdirSync(join(dir, "skills", "office-minutes"));
+    writeFileSync(join(dir, "skills", "office-minutes", "SKILL.md"), "mine");
+    await plugins.remove("office");
+    expect(existsSync(join(dir, "skills", "office-minutes", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(dir, "skills", "office-brief"))).toBe(false);
   });
 
   test("refuses a repository that is not a plugin", async () => {

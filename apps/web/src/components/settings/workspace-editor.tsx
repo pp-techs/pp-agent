@@ -214,7 +214,7 @@ function WorkspaceForm({
       // The folder of a new workspace exists only after it is saved, so AGENTS.md follows.
       if (rules !== null && rules !== (file?.content ?? ""))
         await saveRules.mutateAsync({ id: saved.id, content: rules });
-      pluginToggles.apply(saved.id);
+      await pluginToggles.apply(saved.id);
       if (trusted !== null && trusted !== savedTrust)
         await setTrust.mutateAsync({ id: saved.id, trusted });
       toast.success(t("workspaceEditor.saved", { name: saved.name }));
