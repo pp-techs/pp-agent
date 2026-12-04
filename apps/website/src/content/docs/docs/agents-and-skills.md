@@ -31,7 +31,7 @@ A skill is a ready-made process for one job, such as your company’s report for
 
 Your IT team can install more skills for each team.
 
-To add one from GitHub, open **Settings › Skills**, choose **Import › From a GitHub link**, and paste a public repository or folder link, `owner/repo`, or an `npx skills add` command. Then pick the skills you want. Only import from authors you trust.
+To add one from GitHub, open **Settings › Plugins › Skills**, choose **Import › From a GitHub link**, and paste a public repository or folder link, `owner/repo`, or an `npx skills add` command. Then pick the skills you want. Only import from authors you trust.
 
 ## Common commands
 

@@ -1,4 +1,29 @@
 {
+  "plugins": {
+    "description": "Một plugin thêm sẵn skill và kết nối cho một loại công việc chỉ trong một bước. Plugin làm cho Claude dùng được ở đây.",
+    "add": "Thêm từ GitHub",
+    "sourceLabel": "Địa chỉ GitHub",
+    "find": "Tìm",
+    "trust": "Plugin do người khác viết. Skill hướng dẫn Agent phải làm gì và có thể kèm script; kết nối gửi dữ liệu tới dịch vụ của chúng. Chỉ thêm những gì bạn tin tưởng.",
+    "install": "Thêm",
+    "installed": "Đã thêm",
+    "added": "Đã thêm {{name}}. Kết nối cần đăng nhập nằm trong mục Connectors.",
+    "installedAs": "Bạn đã có một plugin cùng tên, nên gói này được thêm với tên {{name}}.",
+    "needsProgram": "Skill của gói này có thể không chạy: chúng cần một chương trình mà plugin chạy trên máy.",
+    "leftOut": "Không được thêm vì ứng dụng không chạy: {{parts}}.",
+    "parts": {
+      "hooks": "hook",
+      "agents": "agent phụ",
+      "localServers": "chương trình chạy trên máy này"
+    },
+    "skillCount_other": "{{count}} skill",
+    "serverCount_other": "{{count}} kết nối",
+    "remove": "Gỡ {{name}}",
+    "removeConfirm": {
+      "title": "Gỡ {{name}}?",
+      "description": "Skill và kết nối do plugin thêm sẽ bị xóa. Những gì bạn có từ trước được giữ lại."
+    }
+  },
   "showInFolder": "Hiện trong thư mục",
   "saveChanges": "Lưu thay đổi",
   "tools": {
@@ -290,7 +315,20 @@
     "chooseFolder": "Chọn thư mục…",
     "addFolder": "Thêm thư mục",
     "mainAccount": "Tài khoản chính",
-    "googleRefused": "Google từ chối truy cập. Trong project Google Cloud của ứng dụng, hãy bật cả API của dịch vụ (ví dụ Gmail API) lẫn MCP API của nó (Gmail MCP API), và kiểm tra tài khoản này là test user.",
+    "problems": {
+      "signIn": "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại từ menu ⋯.",
+      "refused": "Dịch vụ không cho phép truy cập. Hãy đăng nhập lại, hoặc kiểm tra tài khoản này có được dùng dịch vụ không.",
+      "testUser": "Tài khoản này chưa được phép đăng nhập vào ứng dụng. Hãy hỏi quản trị viên, hoặc gửi thông tin chẩn đoán cho đội hỗ trợ.",
+      "appSetup": "Kết nối này chưa được thiết lập đúng trong ứng dụng. Hãy gửi thông tin chẩn đoán cho đội hỗ trợ.",
+      "busy": "Còn một lần đăng nhập khác đang mở. Hãy hoàn tất hoặc đóng nó rồi thử lại.",
+      "offline": "Không kết nối được tới dịch vụ. Hãy kiểm tra mạng rồi thử lại.",
+      "quota": "Dịch vụ đang nhận quá nhiều yêu cầu. Hãy thử lại sau.",
+      "unknown": "Đã có lỗi xảy ra. Hãy thử kết nối lại; nếu vẫn lỗi, gửi thông tin chẩn đoán cho đội hỗ trợ."
+    },
+    "diagnostics": {
+      "copy": "Sao chép chẩn đoán",
+      "copied": "Đã sao chép. Hãy dán vào tin nhắn gửi đội hỗ trợ."
+    },
     "categories": {
       "all": "Tất cả",
       "google": "Google",
@@ -315,7 +353,7 @@
       "label": "Access token",
       "placeholder": "••••••••"
     },
-    "tokenRefused": "Token bị từ chối. Hãy kiểm tra token chưa hết hạn hay bị thu hồi, và có quyền với các repository bạn cần. Bạn có thể thay token từ menu › Sửa.",
+    "tokenRefused": "Access token không được chấp nhận. Có thể token đã hết hạn hoặc thiếu quyền; thay token từ menu ⋯ › Sửa.",
     "addAddress": "Thêm địa chỉ khác",
     "address": {
       "title": "Địa chỉ {{name}}",

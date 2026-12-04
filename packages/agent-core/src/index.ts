@@ -219,13 +219,19 @@ import type {
   RemoteAccessControl,
   ServiceControl,
 } from "./host-io.ts";
+import { PluginLibrary } from "./plugins.ts";
 import { configureOutput, emit, errorMessage, openUrl } from "./ipc.ts";
 import { buildOverview, McpCommands, McpConfigFile, McpRegistrations } from "./mcp.ts";
 import { testMailAccount } from "./email/client.ts";
 import { EmailConfigFile } from "./email/config.ts";
 import { emailSecretId } from "./email/names.ts";
 import { createEmailTools } from "./email/tools.ts";
-import { useAppClientMetadata, VaultMcpAuthStore } from "./mcp-auth.ts";
+import {
+  useAppClientMetadata,
+  VaultMcpAuthStore,
+  signInUrl,
+  useAppSignInPage,
+} from "./mcp-auth.ts";
 import {
   authInteraction,
   availableModels,
@@ -435,6 +441,7 @@ interface Services {
   runtime: ModelRuntime;
   settings: SettingsStore;
   skills: SkillLibrary;
+  plugins: PluginLibrary;
   webSearch: WebSearchService;
   mcpConfig: McpConfigFile;
   /** Mailboxes the agent may read and send from (`email.json`); their passwords are in the vault. */
@@ -880,6 +887,7 @@ export class AgentHost {
       // Pi's built-in extensions (MCP config, MCP OAuth tokens, logs) resolve the agent directory
       // from this variable rather than the session options; point them at the app's folder.
       process.env.PI_CODING_AGENT_DIR = paths.agentDir;
+      useAppSignInPage();
       const skillsDir = join(paths.agentDir, "skills");
       for (const dir of [paths.workspaceDir, paths.agentDir, paths.sessionDir, skillsDir])
         mkdirSync(dir, { recursive: true });
@@ -935,6 +943,7 @@ export class AgentHost {
         runtime,
         settings,
         skills,
+        plugins: new PluginLibrary(paths.agentDir, skills, mcpConfig),
         webSearch: new WebSearchService(settings, this.credentials),
         mcpConfig,
         emailConfig,
@@ -1139,6 +1148,23 @@ export class AgentHost {
         return services.skills.previewSource(command.source);
       case "import_skill_source":
         return this.importSkillSource(command.source, command.names);
+
+      case "list_plugins":
+        return services.plugins.list();
+      case "preview_plugin_source":
+        return services.plugins.preview(command.source);
+      case "install_plugin":
+        await services.plugins.install(
+          command.source,
+          command.name,
+          services.settings.get().disabledSkills,
+        );
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        return services.plugins.list();
+      case "remove_plugin":
+        await services.plugins.remove(command.name);
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        return services.plugins.list();
 
       case "list_mcp_servers":
         return buildOverview(
@@ -2796,7 +2822,7 @@ export class AgentHost {
         // Pi's own mcp.json loading is off: the agent extension registers the agent's servers.
         createMcpExtension({
           loadConfig: () => ({ servers: [], errors: [] }),
-          openUrl,
+          openUrl: (url) => openUrl(signInUrl(url)),
           ...(this.mcpAuth ? { credentials: this.mcpAuth.asPiStore() } : {}),
         }),
       ],
@@ -3451,7 +3477,7 @@ export class AgentHost {
    * - `computerApps` (the window's conversations only) holds the apps the person allowed for the
    *   conversation; without it the computer tool is blocked.
    * - `yolo` (the window's conversations only) reports the conversation's own yolo switch; it runs
-   *   every allowed tool without asking, on top of Settings › Tools, and auto-allows a computer
+   *   every allowed tool without asking, on top of Settings › Advanced › Tools, and auto-allows a computer
    *   app's first use in the conversation too (an app that is protected or blocked still refuses).
    * - `chatAccess` (chats only): a chat other people may talk in ignores yolo mode and asks the
    *   owner before every tool that reaches beyond the chat (`callRule`).

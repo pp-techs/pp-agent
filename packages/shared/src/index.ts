@@ -237,7 +237,7 @@ export interface AgentSnapshot {
   thinking: { level: ThinkingLevel; available: ThinkingLevel[] };
   /**
    * Yolo mode for this conversation: `active` is whether every tool runs without asking right
-   * now; `source` is `"settings"` while it is forced on in Settings › Tools (the conversation
+   * now; `source` is `"settings"` while it is forced on in Settings › Advanced › Tools (the conversation
    * switch does nothing there), or `"conversation"` while this conversation's own switch decides.
    */
   yolo: { active: boolean; source: "settings" | "conversation" };
@@ -582,7 +582,7 @@ export interface AgentProfile extends AgentSummary {
   instructions: string;
   /**
    * App tools (read, ls, find, grep, write, edit, bash/powershell, read_document,
-   * current_datetime) it may use; null = all of them. Settings › Tools still applies on top: a tool
+   * current_datetime) it may use; null = all of them. Settings › Advanced › Tools still applies on top: a tool
    * that is off there, or the shell while shell commands are off, stays unavailable.
    */
   tools: string[] | null;
@@ -740,7 +740,7 @@ export interface AgentToolOption {
   /** Plain-English label. */
   label: string;
   description: string;
-  /** Unavailable everywhere right now (off in Settings › Tools, or shell commands off). */
+  /** Unavailable everywhere right now (off in Settings › Advanced › Tools, or shell commands off). */
   globallyOff: boolean;
 }
 
@@ -1015,6 +1015,10 @@ export const REMOTE_LOCAL_ONLY_COMMANDS = [
   // Installs instructions and scripts written by strangers.
   "preview_skill_source",
   "import_skill_source",
+  // A plugin adds strangers' instructions and servers; removing one deletes files.
+  "preview_plugin_source",
+  "install_plugin",
+  "remove_plugin",
   // A bundle carries mcp.json's plain-text keys and can turn the shell and yolo mode on.
   "export_config",
   "import_config",
@@ -1658,6 +1662,12 @@ export interface AgentCommandMap {
   /** Lists the skills in a public GitHub repository (address, `owner/repo`, `npx skills add …`). */
   preview_skill_source: { params: { source: string }; result: SkillSourcePreview };
   import_skill_source: { params: { source: string; names: string[] }; result: SkillSummary[] };
+
+  list_plugins: { params: NoParams; result: PluginSummary[] };
+  /** Lists the plugins of a public GitHub repository and what each would add. */
+  preview_plugin_source: { params: { source: string }; result: PluginSourcePreview };
+  install_plugin: { params: { source: string; name: string }; result: PluginSummary[] };
+  remove_plugin: { params: { name: string }; result: PluginSummary[] };
 
   list_mcp_servers: { params: NoParams; result: McpOverview };
   save_mcp_server: {
@@ -2351,6 +2361,36 @@ export interface ComputerStatus {
   /** macOS grants of PP Agent; always true elsewhere. */
   accessibility: boolean;
   screenRecording: boolean;
+}
+
+/** An installed plugin (Claude Code's format) and what it added. */
+export interface PluginSummary {
+  name: string;
+  description: string;
+  version?: string;
+  /** The GitHub address it came from. */
+  source: string;
+  skills: string[];
+  /** Names in mcp.json. */
+  servers: string[];
+}
+
+/** A plugin found in a repository, before it is installed. */
+export interface SourcePlugin {
+  name: string;
+  /** What it is called once installed; differs when another repository took `name`. */
+  installedAs: string;
+  description: string;
+  installed: boolean;
+  skills: string[];
+  servers: { name: string; host: string }[];
+  /** Parts the app does not run, so they are left out. */
+  unsupported: ("hooks" | "agents" | "localServers")[];
+}
+
+export interface PluginSourcePreview {
+  repo: string;
+  plugins: SourcePlugin[];
 }
 
 /**

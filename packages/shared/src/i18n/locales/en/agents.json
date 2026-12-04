@@ -175,11 +175,11 @@
     },
     "tools": {
       "legend": "Tools",
-      "description": "What the agent can do on this computer. Settings › Tools still decides what needs your approval.",
+      "description": "What the agent can do on this computer. Settings › Advanced › Tools still decides what needs your approval.",
       "allLabel": "All tools",
       "allDescription": "Includes tools turned on later.",
       "empty": "No tools to choose from.",
-      "off": "Off in Settings › Tools"
+      "off": "Off in Settings › Advanced › Tools"
     },
     "mcp": {
       "legend": "MCP servers",
@@ -194,8 +194,8 @@
       "description": "Ready-made instructions this agent can follow.",
       "allLabel": "All skills",
       "allDescription": "Every skill that is turned on, including ones added later.",
-      "empty": "No skills yet. Add them in Settings › Skills.",
-      "off": "Off in Settings › Skills"
+      "empty": "No skills yet. Add them in Settings › Plugins › Skills.",
+      "off": "Off in Settings › Plugins › Skills"
     },
     "starterPrompts": {
       "legend": "Starter prompts",

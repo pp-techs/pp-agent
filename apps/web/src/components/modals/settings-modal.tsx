@@ -22,7 +22,6 @@ import {
 import { useIsMobile } from "@workspace/ui/hooks/use-mobile";
 import {
   ArrowLeftIcon,
-  BookOpenIcon,
   BotIcon,
   ChevronRightIcon,
   BrainIcon,
@@ -36,15 +35,15 @@ import {
   SlidersHorizontalIcon,
   SparklesIcon,
   XIcon,
-  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { ExtensionsTab } from "@/components/settings/extensions-section";
 import { SettingsSubPageProvider } from "@/components/settings/settings-subpage";
 import { isWebApp } from "@/lib/bridge";
 
-type SectionComponent = React.ComponentType<{ bridge: DesktopBridge }>;
+type SectionComponent = React.ComponentType<{ bridge: DesktopBridge; initialTab?: ExtensionsTab }>;
 
 /** A section loads the first time it is shown, so Settings stays out of the startup bundle. */
 function lazySection<Module>(
@@ -70,17 +69,9 @@ const AgentsSection = lazySection(
   () => import("@/components/settings/agents-section"),
   (module) => module.AgentsSection,
 );
-const ConnectorsSection = lazySection(
-  () => import("@/components/settings/connectors-section"),
-  (module) => module.ConnectorsSection,
-);
-const ToolsSection = lazySection(
-  () => import("@/components/settings/tools-section"),
-  (module) => module.ToolsSection,
-);
-const SkillsSection = lazySection(
-  () => import("@/components/settings/skills-section"),
-  (module) => module.SkillsSection,
+const ExtensionsSection = lazySection(
+  () => import("@/components/settings/extensions-section"),
+  (module) => module.ExtensionsSection,
 );
 const MemorySection = lazySection(
   () => import("@/components/settings/memory-section"),
@@ -121,9 +112,7 @@ export type SettingsSection =
   | "models"
   | "agents"
   | "workspaces"
-  | "connectors"
-  | "tools"
-  | "skills"
+  | "plugins"
   | "memory"
   | "channels"
   | "remote"
@@ -142,15 +131,13 @@ const ALL_SECTIONS: {
   { id: "models", icon: SparklesIcon, Component: ModelsSection },
   { id: "agents", icon: BotIcon, Component: AgentsSection },
   { id: "workspaces", icon: FolderKanbanIcon, Component: WorkspacesSection },
-  { id: "connectors", icon: PlugZapIcon, Component: ConnectorsSection },
-  { id: "tools", icon: WrenchIcon, Component: ToolsSection },
-  { id: "skills", icon: BookOpenIcon, Component: SkillsSection },
+  { id: "plugins", icon: PlugZapIcon, Component: ExtensionsSection },
   { id: "memory", icon: BrainIcon, Component: MemorySection },
   { id: "channels", icon: MessagesSquareIcon, Component: ChannelsSection },
   { id: "remote", icon: ServerIcon, Component: RemoteAccessSection },
   { id: "background", icon: MoonStarIcon, Component: BackgroundSection },
   { id: "computer", icon: MonitorIcon, Component: ThisComputerSection, desktopOnly: true },
-  { id: "advanced", icon: CogIcon, Component: AdvancedSection, desktopOnly: true },
+  { id: "advanced", icon: CogIcon, Component: AdvancedSection },
 ];
 
 const SECTIONS = isWebApp ? ALL_SECTIONS.filter((section) => !section.desktopOnly) : ALL_SECTIONS;
@@ -161,6 +148,8 @@ const DEFAULT_SECTION: SettingsSection = "general";
 type SettingsModalProps = {
   bridge: DesktopBridge;
   section?: SettingsSection;
+  /** The tab of Plugins to open on. */
+  tab?: ExtensionsTab;
 };
 
 /** The nested sidebar is always expanded; it never toggles or persists state. */
@@ -222,11 +211,13 @@ function SettingsBreadcrumb({
 function SettingsPanes({
   bridge,
   initialSection,
+  initialTab,
   onClose,
 }: {
   bridge: DesktopBridge;
   /** null on a phone: start at the list of sections. */
   initialSection: SettingsSection | null;
+  initialTab?: ExtensionsTab;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["settings", "common"]);
@@ -277,7 +268,11 @@ function SettingsPanes({
             <div className="px-4 pt-4">
               <SettingsSubPageProvider value={setSubPage}>
                 <React.Suspense fallback={<SectionFallback />}>
-                  <current.Component key={`${current.id}-${resetCount}`} bridge={bridge} />
+                  <current.Component
+                    key={`${current.id}-${resetCount}`}
+                    bridge={bridge}
+                    initialTab={initialTab}
+                  />
                 </React.Suspense>
               </SettingsSubPageProvider>
             </div>
@@ -353,7 +348,11 @@ function SettingsPanes({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
           <SettingsSubPageProvider value={setSubPage}>
             <React.Suspense fallback={<SectionFallback />}>
-              <Component key={`${shown.id}-${resetCount}`} bridge={bridge} />
+              <Component
+                key={`${shown.id}-${resetCount}`}
+                bridge={bridge}
+                initialTab={initialTab}
+              />
             </React.Suspense>
           </SettingsSubPageProvider>
         </div>
@@ -375,7 +374,7 @@ function SettingsHeader() {
 /** `SettingsModal.show({ bridge, section })` opens Settings at the given section. */
 export const SettingsModal = createModal<SettingsModalProps, void>(
   "settings",
-  ({ modal, bridge, section }) => (
+  ({ modal, bridge, section, tab }) => (
     <Dialog open={modal.visible} onOpenChange={(open) => !open && modal.resolve(undefined)}>
       <DialogContent
         // A phone gets the whole screen, with its own back and close buttons in the header.
@@ -387,6 +386,7 @@ export const SettingsModal = createModal<SettingsModalProps, void>(
           key={`${modal.visible}-${section ?? ""}`}
           bridge={bridge}
           initialSection={section ?? null}
+          initialTab={tab}
           onClose={() => modal.resolve(undefined)}
         />
       </DialogContent>

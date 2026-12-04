@@ -175,11 +175,11 @@
     },
     "tools": {
       "legend": "Công cụ",
-      "description": "Những việc Agent có thể làm trên máy tính này. Mục Cài đặt › Công cụ vẫn quyết định việc nào cần bạn duyệt.",
+      "description": "Những việc Agent có thể làm trên máy tính này. Mục Cài đặt › Nâng cao › Công cụ vẫn quyết định việc nào cần bạn duyệt.",
       "allLabel": "Tất cả công cụ",
       "allDescription": "Bao gồm cả các công cụ được bật sau này.",
       "empty": "Không có công cụ nào để chọn.",
-      "off": "Đang tắt trong Cài đặt › Công cụ"
+      "off": "Đang tắt trong Cài đặt › Nâng cao › Công cụ"
     },
     "mcp": {
       "legend": "Máy chủ MCP",

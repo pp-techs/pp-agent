@@ -18,6 +18,7 @@ import {
 import type { AuthPrompts } from "./auth-prompts.ts";
 import { t } from "./i18n.ts";
 import { emit } from "./ipc.ts";
+import { signInUrl } from "./mcp-auth.ts";
 
 /** A JSON object as read from mcp.json; keys this app does not edit are kept as they are. */
 type JsonObject = Record<string, unknown>;
@@ -416,6 +417,20 @@ export function buildOverview(
 const INVALID_CONFIG = /^Invalid MCP server registered by extension "[^"]*": /;
 
 /**
+ * Names the app on the consent screen of a server it registers itself with, where Pi would say
+ * "pi". A server with its own client, name or registration method, or one that signs in with a
+ * header, is passed on as it is. A client registered earlier keeps its name until a sign-out.
+ */
+export function withAppClientName(raw: Record<string, unknown>): Record<string, unknown> {
+  const headers = Object.keys((raw.headers ?? {}) as Record<string, unknown>);
+  if (typeof raw.url !== "string" || raw.auth !== undefined) return raw;
+  if (headers.some((header) => header.toLowerCase() === "authorization")) return raw;
+  const oauth = (raw.oauth ?? {}) as Record<string, unknown>;
+  if (oauth.clientId || oauth.clientName || oauth.clientRegistration) return raw;
+  return { ...raw, oauth: { ...oauth, clientName: "PP Agent" } };
+}
+
+/**
  * Connects the servers of mcp.json that the open conversation's agent uses. Pi's own mcp.json
  * loader is switched off (`createMcpExtension({ loadConfig })`); our extension registers the
  * servers with `pi.registerMcpServer`, which connects and disconnects them right away, so an agent
@@ -471,7 +486,7 @@ export class McpRegistrations {
       if (this.registered.get(name) === json) continue;
       try {
         // pi validates the entry and throws for configs it cannot use.
-        api.registerMcpServer(name, raw as unknown as McpServerConfig);
+        api.registerMcpServer(name, withAppClientName(raw) as unknown as McpServerConfig);
         this.registered.set(name, json);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -531,7 +546,7 @@ export class McpCommands {
             type: "auth_info",
             flowTitle: run.flowTitle,
             message: url ? message.replace(url, "").trim() : message,
-            ...(url ? { url } : {}),
+            ...(url ? { url: signInUrl(url) } : {}),
           });
         }
       },

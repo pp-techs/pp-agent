@@ -61,13 +61,13 @@ Nobody is at the keyboard during a run, so the approval gate cannot ask. For sch
 - `ask_user` and `schedule_manage` are not offered at all: nobody can answer, and a task cannot create or manage other tasks.
 - The host handles configured result delivery after a successful run. There is no separate `telegram_notify` tool or notification-tool policy.
 
-To let a scheduled task write files or use a business system, set that tool's policy to **Allow** in Settings › Tools (and in the agent's tool list). The editor and the section repeat this rule in an alert.
+To let a scheduled task write files or use a business system, set that tool's policy to **Allow** in Settings › Advanced › Tools (and in the agent's tool list). The editor and the section repeat this rule in an alert.
 
 ## Managed by the agent (`schedule_manage`)
 
 In a conversation (the window or Telegram), the agent can create a one-shot reminder ("at 21:00 today") or recurring work ("every Friday at 16:00, summarize Reports"). `schedule_manage` (`schedule-tool.ts`, shown as **Scheduled tasks** in Tools) accepts `create`, `list`, `update`, `pause`, `resume`, `run`, and `remove`. Create takes a name, standalone prompt, and `when`: `once` with `at` (epoch milliseconds or a local `YYYY-MM-DDTHH:mm`) or `afterMinutes`, or `cron` with `expr` for anything recurring (`0 9 * * *` daily, `0 16 * * 5` Fridays, `*/30 * * * *` every 30 minutes). Create and update accept `target`, `deliver`, `deleteAfterRun` (one-shots only; a failed run is kept), and `silentIfEmpty` (the run is told to reply `[SILENT]` when there is nothing to report; that or an empty answer delivers nothing). A task created from a chat remembers the chat key as its `origin`, and without a `deliver` it sends its result to that chat (`peer:<chat key>`; a `current` run writes into the chat's conversation, which sends it too) — the approval shows that destination. Created in the window, the default stays `session`. An explicit `current` target resolves to the originating saved session ID; malformed targets are rejected.
 
-The management tool uses the write-tier approval gate. Approval details show the operation, supplied schedule, execution target, delivery destination, and run controls before the prompt. New tasks start enabled with the conversation's agent and workspace and appear on the Schedules page. Switch the tool off in Settings › Tools or an agent's tool list. Telegram destinations must be the paired owner (`home` or its explicit chat key) or an explicitly configured chat; unknown destinations fail rather than delivering to the owner.
+The management tool uses the write-tier approval gate. Approval details show the operation, supplied schedule, execution target, delivery destination, and run controls before the prompt. New tasks start enabled with the conversation's agent and workspace and appear on the Schedules page. Switch the tool off in Settings › Advanced › Tools or an agent's tool list. Telegram destinations must be the paired owner (`home` or its explicit chat key) or an explicitly configured chat; unknown destinations fail rather than delivering to the owner.
 
 ## Data and events
 

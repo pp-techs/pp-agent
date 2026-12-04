@@ -21,7 +21,7 @@ Quy tắc đơn giản nhất của PP Agent: **xem và đọc thì tự do, tha
 
 ## Đặt quyền cho từng công cụ
 
-Mở **Cài đặt › Công cụ** (hoặc cài đặt của trợ lý). Mỗi công cụ có bốn lựa chọn:
+Mở **Cài đặt › Nâng cao › Công cụ** (hoặc cài đặt của trợ lý). Mỗi công cụ có bốn lựa chọn:
 
 | Lựa chọn        | Ý nghĩa                                          |
 | --------------- | ------------------------------------------------ |

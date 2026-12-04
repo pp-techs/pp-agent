@@ -1,4 +1,11 @@
 {
+  "plugins": {
+    "invalidFile": "{{file}} không phải JSON hợp lệ.",
+    "invalidName": "Plugin không có tên dùng được.",
+    "noneInSource": "Không tìm thấy plugin nào trong {{repo}}.",
+    "notFound": "Không tìm thấy plugin {{name}}.",
+    "alreadyInstalled": "Plugin {{name}} đã được cài. Hãy gỡ trước."
+  },
   "app": {
     "starting": "Agent vẫn đang khởi động.",
     "notRunning": "Agent chưa chạy.",
@@ -145,7 +152,7 @@
     "unknownPolicy": "Chính sách không xác định: {{policy}}",
     "shellPolicy": "Lệnh shell chỉ có thể hỏi trước hoặc chạy tự do.",
     "toolLocked": "Không thể thay đổi cài đặt của công cụ này tại đây.",
-    "yoloForced": "Chế độ yolo đã được bật cho mọi cuộc trò chuyện trong Cài đặt › Công cụ."
+    "yoloForced": "Chế độ yolo đã được bật cho mọi cuộc trò chuyện trong Cài đặt › Nâng cao › Công cụ."
   },
   "goal": {
     "empty": "Hãy nhập mục tiêu cần đạt.",
@@ -154,7 +161,7 @@
     "nothingToResume": "Không có mục tiêu nào đang tạm dừng để tiếp tục."
   },
   "research": {
-    "noHelperWeb": "Helper không truy cập được web: tìm kiếm web hoặc mở trang web chưa được đặt chạy không cần hỏi trong Cài đặt › Công cụ (hoặc agent này không cho phép). Nghiên cứu sẽ chậm hơn và có thể chỉ dựa vào file của bạn.",
+    "noHelperWeb": "Helper không truy cập được web: tìm kiếm web hoặc mở trang web chưa được đặt chạy không cần hỏi trong Cài đặt › Nâng cao › Công cụ (hoặc agent này không cho phép). Nghiên cứu sẽ chậm hơn và có thể chỉ dựa vào file của bạn.",
     "empty": "Hãy nhập câu hỏi cần nghiên cứu.",
     "tooLong": "Câu hỏi quá dài (tối đa {{max}} ký tự).",
     "exists": "Cuộc trò chuyện này đã có một lần nghiên cứu. Hãy xóa lần đó trước.",
@@ -589,11 +596,11 @@
     "dropFailed": "Không áp dụng được settings.import.json: {{error}}. Tệp được giữ lại thành settings.import.json.failed."
   },
   "email": {
-    "noAccounts": "Chưa có hộp thư nào. Hãy thêm ở Cài đặt › Kết nối › Email.",
+    "noAccounts": "Chưa có hộp thư nào. Hãy thêm ở Cài đặt › Plugin › Kết nối › Email.",
     "noFolders": "“{{name}}” không có thư mục nào.",
     "accountUnknown": "Không có hộp thư tên {{name}}. Đang có: {{names}}.",
     "chooseAccount": "Có nhiều hộp thư ({{names}}). Hãy nói rõ dùng hộp thư nào trong `account`.",
-    "passwordMissing": "Thiếu mật khẩu của “{{name}}”. Hãy nhập lại ở Cài đặt › Kết nối › Email.",
+    "passwordMissing": "Thiếu mật khẩu của “{{name}}”. Hãy nhập lại ở Cài đặt › Plugin › Kết nối › Email.",
     "noMatches": "Không có thư nào trong {{folder}} khớp tìm kiếm.",
     "sent": "Đã gửi tới {{to}}: “{{subject}}” (từ {{name}}).",
     "noSender": "Thư {{uid}} không có người gửi để trả lời.",

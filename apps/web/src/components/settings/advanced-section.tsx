@@ -3,7 +3,7 @@ import { type DesktopBridge } from "@workspace/shared";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "@workspace/ui/components/field";
 import { Spinner } from "@workspace/ui/components/spinner";
-import { RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon, WrenchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -13,6 +13,8 @@ import { isWebApp } from "@/lib/bridge";
 import { ConfigBundleGroup } from "@/components/settings/config-bundle-group";
 import { DiagnosticsGroup } from "@/components/settings/diagnostics-group";
 import { SectionHeading } from "@/components/settings/section-heading";
+import { useSettingsSubPage } from "@/components/settings/settings-subpage";
+import { ToolsSection } from "@/components/settings/tools-section";
 import { describeUpdate, updateAction } from "@/components/update-actions";
 import { useUpdateStore } from "@/stores/update-store";
 
@@ -78,16 +80,42 @@ function AgentField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-/** Settings › Advanced: updates, the setup bundle and the log, away from the everyday pages. */
+/** The tools page, one step in from Advanced. */
+function ToolsPage({ bridge }: { bridge: DesktopBridge }) {
+  const { t } = useTranslation("settings");
+  useSettingsSubPage(t("advanced.tools.title"));
+  return <ToolsSection bridge={bridge} />;
+}
+
+/**
+ * Settings › Advanced: tools, updates, the setup bundle and the log, away from the everyday pages.
+ * A phone gets only the tools; the rest belongs to the computer.
+ */
 export function AdvancedSection({ bridge }: { bridge: DesktopBridge }) {
   const { t } = useTranslation("settings");
+  const [tools, setTools] = React.useState(false);
+  if (tools) return <ToolsPage bridge={bridge} />;
   return (
     <div className="flex flex-col gap-6">
       <SectionHeading title={t("advanced.title")} description={t("advanced.description")} />
-      <UpdatesField bridge={bridge} />
-      <AgentField bridge={bridge} />
-      <ConfigBundleGroup bridge={bridge} />
-      <DiagnosticsGroup bridge={bridge} />
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldTitle>{t("advanced.tools.title")}</FieldTitle>
+          <FieldDescription>{t("advanced.tools.description")}</FieldDescription>
+        </FieldContent>
+        <Button variant="outline" onClick={() => setTools(true)}>
+          <WrenchIcon />
+          {t("advanced.tools.open")}
+        </Button>
+      </Field>
+      {!isWebApp && (
+        <>
+          <UpdatesField bridge={bridge} />
+          <AgentField bridge={bridge} />
+          <ConfigBundleGroup bridge={bridge} />
+          <DiagnosticsGroup bridge={bridge} />
+        </>
+      )}
     </div>
   );
 }

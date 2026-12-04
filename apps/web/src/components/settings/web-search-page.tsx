@@ -271,7 +271,7 @@ function WebSearchForm({ bridge, view }: { bridge: DesktopBridge; view: WebSearc
   );
 }
 
-/** Settings › Tools › Web search: pick and order the search services the agent may use. */
+/** Settings › Advanced › Tools › Web search: pick and order the search services the agent may use. */
 export function WebSearchPage({ bridge }: { bridge: DesktopBridge }) {
   const { t } = useTranslation(["extensions", "common"]);
   useSettingsSubPage(t("webSearch.title"));

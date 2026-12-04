@@ -95,7 +95,7 @@ interface ChecklistOption {
   name: string;
   label: string;
   description?: string;
-  /** Why the option may not work right now, for example "Off in Settings › Tools". */
+  /** Why the option may not work right now, for example "Off in Settings › Advanced › Tools". */
   hint?: string;
 }
 

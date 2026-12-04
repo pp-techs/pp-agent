@@ -1,0 +1,24 @@
+diff --git a/dist/utils/oauth-page.js b/dist/utils/oauth-page.js
+index e88fef3637b295d03261445908e10e08f5749c2a..eb2684e1daa2d6ab8350e5db500ec4b8183a6efa 100644
+--- a/dist/utils/oauth-page.js
++++ b/dist/utils/oauth-page.js
+@@ -48,6 +48,10 @@ function renderPage(options) {
+       align-items: center;
+       justify-content: center;
+     }
++    .logo svg {
++      width: 100%;
++      height: 100%;
++    }
+     .logo {
+       width: 72px;
+       height: 72px;
+@@ -79,7 +83,7 @@ function renderPage(options) {
+ </head>
+ <body>
+   <main>
+-    <div class="logo">${LOGO_SVG}</div>
++    <div class="logo">${process.env.PI_OAUTH_PAGE_LOGO_SVG || LOGO_SVG}</div>
+     <h1>${heading}</h1>
+     <p>${message}</p>
+     ${details ? `<div class="details">${details}</div>` : ""}

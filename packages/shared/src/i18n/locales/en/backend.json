@@ -1,4 +1,11 @@
 {
+  "plugins": {
+    "invalidFile": "{{file}} is not valid JSON.",
+    "invalidName": "The plugin has no usable name.",
+    "noneInSource": "No plugin was found in {{repo}}.",
+    "notFound": "Plugin {{name}} was not found.",
+    "alreadyInstalled": "Plugin {{name}} is already installed. Remove it first."
+  },
   "app": {
     "starting": "The agent is still starting.",
     "notRunning": "The agent is not running.",
@@ -145,7 +152,7 @@
     "unknownPolicy": "Unknown policy: {{policy}}",
     "shellPolicy": "Shell commands either ask first or run freely.",
     "toolLocked": "This tool's setting cannot be changed here.",
-    "yoloForced": "Yolo mode is already on for every conversation in Settings › Tools."
+    "yoloForced": "Yolo mode is already on for every conversation in Settings › Advanced › Tools."
   },
   "goal": {
     "empty": "Write what the goal should be.",
@@ -154,7 +161,7 @@
     "nothingToResume": "There is no paused goal to resume."
   },
   "research": {
-    "noHelperWeb": "Helpers have no web access: web search or web pages are not set to run without asking in Settings › Tools (or this agent does not allow them). The research will be slower and may rely on your files only.",
+    "noHelperWeb": "Helpers have no web access: web search or web pages are not set to run without asking in Settings › Advanced › Tools (or this agent does not allow them). The research will be slower and may rely on your files only.",
     "empty": "Write the question to research.",
     "tooLong": "The question is too long (at most {{max}} characters).",
     "exists": "This conversation already has a research run. Clear it first.",
@@ -591,11 +598,11 @@
     "dropFailed": "settings.import.json could not be applied: {{error}}. It was kept as settings.import.json.failed."
   },
   "email": {
-    "noAccounts": "No mailbox is set up yet. Add one in Settings › Connectors › Email.",
+    "noAccounts": "No mailbox is set up yet. Add one in Settings › Plugins › Connectors › Email.",
     "noFolders": "“{{name}}” has no folders.",
     "accountUnknown": "There is no mailbox named {{name}}. Set up: {{names}}.",
     "chooseAccount": "More than one mailbox is set up ({{names}}). Say which one in `account`.",
-    "passwordMissing": "The password for “{{name}}” is missing. Enter it again in Settings › Connectors › Email.",
+    "passwordMissing": "The password for “{{name}}” is missing. Enter it again in Settings › Plugins › Connectors › Email.",
     "noMatches": "Nothing in {{folder}} matches that search.",
     "sent": "Sent to {{to}}: “{{subject}}” (from {{name}}).",
     "noSender": "Message {{uid}} has no sender to reply to.",

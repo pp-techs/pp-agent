@@ -1,5 +1,10 @@
 {
   "modal": {
+    "extensionTabs": {
+      "connectors": "Connectors",
+      "skills": "Skills",
+      "packs": "Packs"
+    },
     "title": "Settings",
     "description": "Models, agents, tools, skills, and connections used by PP Agent.",
     "sidebarLabel": "Settings sections",
@@ -10,9 +15,7 @@
       "models": "Models",
       "agents": "Agents",
       "workspaces": "Workspaces",
-      "connectors": "Connectors",
-      "tools": "Tools",
-      "skills": "Skills",
+      "plugins": "Plugins",
       "memory": "Memory",
       "channels": "Channels",
       "remote": "Remote access",
@@ -76,6 +79,11 @@
     }
   },
   "advanced": {
+    "tools": {
+      "title": "Tools",
+      "description": "What the agent may do on its own and when it asks first, web search and MCP servers.",
+      "open": "Open"
+    },
     "title": "Advanced",
     "description": "Updates, the setup of this computer as one file, and the log to send when something goes wrong.",
     "updates": {
@@ -373,7 +381,7 @@
     },
     "approval": {
       "title": "Approvals happen in the chat",
-      "description": "While a channel is on, anything the agent does that needs your approval is asked in that chat (Telegram has buttons; Zalo asks you to reply with a number). Tools set to “Always ask” in Settings › Tools can be approved there. Only the paired person can answer or give orders to the bot."
+      "description": "While a channel is on, anything the agent does that needs your approval is asked in that chat (Telegram has buttons; Zalo asks you to reply with a number). Tools set to “Always ask” in Settings › Advanced › Tools can be approved there. Only the paired person can answer or give orders to the bot."
     },
     "telegram": {
       "title": "Telegram",
@@ -653,7 +661,7 @@
     "risk": "The agent can do in an app whatever you could do there. Text it reads in an app (an email, a chat) could try to trick it, so keep “acting asks first” unless you trust the task. The agent can never use PP Agent itself, terminals or code editors with a terminal, Task Manager, or password and privacy settings. Allowing Finder or File Explorer is close to allowing it to run programs, since opening a script there runs it.",
     "enable": {
       "title": "Let the agent use apps",
-      "description": "Looking at a window runs on its own. Clicking, typing and opening apps ask you first, unless you set the computer tool to run without asking in Settings › Tools."
+      "description": "Looking at a window runs on its own. Clicking, typing and opening apps ask you first, unless you set the computer tool to run without asking in Settings › Advanced › Tools."
     },
     "status": {
       "title": "Access",

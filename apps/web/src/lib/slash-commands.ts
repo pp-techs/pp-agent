@@ -68,7 +68,7 @@ export function tokensPrefix(tokens: LeadingToken[]): string {
 }
 
 /**
- * App commands and the skills the open conversation's agent may use (enabled in Settings › Skills
+ * App commands and the skills the open conversation's agent may use (enabled in Settings › Plugins › Skills
  * or found in the workspace's .agents/skills, and allowed by the agent). Commands run in the app; skills are expanded by the agent when sent.
  */
 export function useSlashItems(bridge: DesktopBridge): {

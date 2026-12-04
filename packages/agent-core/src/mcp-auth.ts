@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { McpExtensionOptions } from "@earendil-works/pi-coding-agent";
+import { BRAND_MARK_SVG } from "./brand-mark.ts";
 import { t } from "./i18n.ts";
 import { MCP_AUTH_KEY_PREFIX, type VaultCredentialStore } from "./credentials.ts";
 
@@ -15,6 +16,30 @@ const CLIENT_METADATA_BASE_URL = "https://ppagent.monback.app/oauth";
  */
 export function useAppClientMetadata(): void {
   process.env.PI_MCP_CLIENT_METADATA_BASE_URL ??= CLIENT_METADATA_BASE_URL;
+}
+
+/**
+ * The sign-in address as it should be opened. Google gives a refresh token only for
+ * `access_type=offline` (it has no `offline_access` scope), and repeats it on a later sign-in only
+ * with `prompt=consent`; without one the person has to sign in again every hour.
+ */
+export function signInUrl(url: string): string {
+  if (!URL.canParse(url)) return url;
+  const parsed = new URL(url);
+  if (parsed.hostname !== "accounts.google.com" || !parsed.searchParams.has("response_type"))
+    return url;
+  parsed.searchParams.set("access_type", "offline");
+  parsed.searchParams.set("prompt", "consent");
+  return parsed.href;
+}
+
+/**
+ * Puts the app's logo, not Pi's, on the "signed in" page the browser lands on after any sign-in
+ * (providers and MCP servers). Reads `PI_OAUTH_PAGE_LOGO_SVG`, a hook of the patched Pi
+ * (patches/@earendil-works__pi-ai@1.7.0.patch).
+ */
+export function useAppSignInPage(): void {
+  process.env.PI_OAUTH_PAGE_LOGO_SVG ??= BRAND_MARK_SVG;
 }
 
 /** Vault id of the whole MCP OAuth state. */

@@ -1,4 +1,31 @@
 {
+  "plugins": {
+    "description": "A plugin adds ready-made skills and connections for a kind of work, in one step. Plugins made for Claude work here.",
+    "add": "Add from GitHub",
+    "sourceLabel": "GitHub address",
+    "find": "Look",
+    "trust": "Plugins are written by others. Skills tell the agent what to do and may include scripts; connections send data to their services. Add only what you trust.",
+    "install": "Add",
+    "installed": "Added",
+    "added": "{{name}} was added. Connections that need a sign-in are in Connectors.",
+    "installedAs": "You already have a plugin with this name, so this one is added as {{name}}.",
+    "needsProgram": "Its skills may not work: they need a program the plugin would run on this computer.",
+    "leftOut": "Not added, because the app does not run them: {{parts}}.",
+    "parts": {
+      "hooks": "hooks",
+      "agents": "helper agents",
+      "localServers": "programs on this computer"
+    },
+    "skillCount_one": "{{count}} skill",
+    "skillCount_other": "{{count}} skills",
+    "serverCount_one": "{{count}} connection",
+    "serverCount_other": "{{count}} connections",
+    "remove": "Remove {{name}}",
+    "removeConfirm": {
+      "title": "Remove {{name}}?",
+      "description": "The skills and connections it added are removed. What you had before stays."
+    }
+  },
   "showInFolder": "Show in folder",
   "saveChanges": "Save changes",
   "tools": {
@@ -294,7 +321,20 @@
     "chooseFolder": "Choose folder…",
     "addFolder": "Add folder",
     "mainAccount": "Main account",
-    "googleRefused": "Google refused access. In the app's Google Cloud project, enable both the product's API (for example Gmail API) and its MCP API (Gmail MCP API), and check that this account is a test user.",
+    "problems": {
+      "signIn": "The sign-in has expired. Sign in again from the ⋯ menu.",
+      "refused": "The service did not allow access. Sign in again, or check that this account may use it.",
+      "testUser": "This account is not allowed to sign in to the app yet. Ask your administrator, or send the diagnostics to support.",
+      "appSetup": "This connection is not set up correctly in the app. Send the diagnostics to support.",
+      "busy": "Another sign-in is still open. Finish or close it, then try again.",
+      "offline": "The service cannot be reached. Check your internet connection and try again.",
+      "quota": "The service has had too many requests. Try again later.",
+      "unknown": "Something went wrong. Try reconnecting; if it keeps happening, send the diagnostics to support."
+    },
+    "diagnostics": {
+      "copy": "Copy diagnostics",
+      "copied": "Diagnostics copied. Paste them into your message to support."
+    },
     "categories": {
       "all": "All",
       "google": "Google",
@@ -319,7 +359,7 @@
       "label": "Access token",
       "placeholder": "••••••••"
     },
-    "tokenRefused": "The token was refused. Check that it has not expired or been revoked, and that it can reach the repositories you want. You can replace it from the menu › Edit.",
+    "tokenRefused": "The access token was not accepted. It may have expired or lack permission; replace it from the ⋯ menu › Edit.",
     "addAddress": "Add another address",
     "address": {
       "title": "{{name}} address",

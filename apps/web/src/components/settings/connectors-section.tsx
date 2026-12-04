@@ -26,6 +26,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ClipboardIcon,
   FolderOpenIcon,
   LogInIcon,
   MailIcon,
@@ -61,6 +62,7 @@ import {
   useSaveMcpServer,
   useTestEmailAccount,
 } from "@/lib/extension-queries";
+import { connectorDiagnostics, connectorErrorKind } from "@/lib/connector-error";
 import { GOOGLE_CLIENT } from "@/lib/google-oauth";
 import {
   addressPresetUrl,
@@ -117,19 +119,60 @@ function CardShell({
   );
 }
 
+/** A failure in plain words, with the details one tap away for whoever has to fix it. */
+function ConnectorProblem({
+  bridge,
+  server,
+  connector,
+}: {
+  bridge: DesktopBridge;
+  server: McpServerView;
+  connector: string | null;
+}) {
+  const { t } = useTranslation("extensions");
+  const kind = connectorErrorKind(server.error ?? "");
+  // A token preset signs in with what the person pasted, so that is what to check.
+  const token = connector === "github" && (kind === "signIn" || kind === "refused");
+
+  async function copy() {
+    const state = await bridge.updates.state().catch(() => null);
+    const report = connectorDiagnostics({
+      server,
+      connector,
+      appVersion: state?.currentVersion ?? "unknown",
+    });
+    await navigator.clipboard.writeText(report).then(
+      () => toast.success(t("connectors.diagnostics.copied")),
+      (error: unknown) => toast.error(String(error)),
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-1 px-3">
+      <p className="text-xs break-words text-destructive">
+        {token ? t("connectors.tokenRefused") : t(`connectors.problems.${kind}`)}
+      </p>
+      <Button size="xs" variant="ghost" onClick={() => void copy()}>
+        <ClipboardIcon />
+        {t("connectors.diagnostics.copy")}
+      </Button>
+    </div>
+  );
+}
+
 /** One signed-in account (or folder, or open server) of a service, inside its card. */
 function ServerRow({
   bridge,
   server,
   label,
-  hint,
+  connector,
   onEdit,
 }: {
   bridge: DesktopBridge;
   server: McpServerView;
   label?: string;
-  /** What to check when the server refuses the connection. */
-  hint?: string;
+  /** The preset the server belongs to; null for a custom one. */
+  connector: string | null;
   onEdit: () => void;
 }) {
   const { t } = useTranslation("extensions");
@@ -152,12 +195,7 @@ function ServerRow({
         <McpServerMenu server={server} actions={actions} onEdit={onEdit} withToggle />
       </div>
       {server.state === "failed" && server.error && (
-        <p
-          title={server.error}
-          className="line-clamp-6 px-3 text-xs break-words text-destructive [overflow-wrap:anywhere]"
-        >
-          {hint && /status 40[13]\b/.test(server.error) ? hint : summarizeServerError(server.error)}
-        </p>
+        <ConnectorProblem bridge={bridge} server={server} connector={connector} />
       )}
     </div>
   );
@@ -578,13 +616,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
         bridge={bridge}
         server={server}
         label={rowLabel(preset, server.settings, own.length > 1, t("connectors.mainAccount"))}
-        hint={
-          preset.googleScopes
-            ? t("connectors.googleRefused")
-            : preset.setup === "token"
-              ? t("connectors.tokenRefused")
-              : undefined
-        }
+        connector={preset.id}
         onEdit={edit(server)}
       />
     ));
@@ -718,7 +750,12 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
               ))}
             {detailsGroup && presetRows(detailsGroup)}
             {detailsCustom && (
-              <ServerRow bridge={bridge} server={detailsCustom} onEdit={edit(detailsCustom)} />
+              <ServerRow
+                bridge={bridge}
+                server={detailsCustom}
+                connector={null}
+                onEdit={edit(detailsCustom)}
+              />
             )}
           </div>
         </DialogContent>

@@ -299,7 +299,7 @@ function ToolGroup({
 /**
  * A single switch that makes every tool run without asking, as if each had policy "allow" (the
  * shell too, once its own master switch is on). It does not turn off tools, or re-enable the
- * shell: Settings › Tools and "Allow shell commands" still decide what the agent can reach at
+ * shell: Settings › Advanced › Tools and "Allow shell commands" still decide what the agent can reach at
  * all, yolo mode only removes the approval step for what is already allowed.
  */
 function YoloModeSettings({ bridge }: { bridge: DesktopBridge }) {

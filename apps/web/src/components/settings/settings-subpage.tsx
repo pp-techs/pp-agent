@@ -13,3 +13,8 @@ export function useSettingsSubPage(label: string) {
     return () => setSubPage(null);
   }, [setSubPage, label]);
 }
+
+/** The enclosing breadcrumb's setter, for a section that also wants to know it is on a sub page. */
+export function useSettingsSubPageSetter() {
+  return React.useContext(SubPageContext);
+}

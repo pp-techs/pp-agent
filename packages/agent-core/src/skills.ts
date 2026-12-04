@@ -397,7 +397,7 @@ async function stageFolder(source: string): Promise<StagedSkill[]> {
 }
 
 /** Archive entry path, or null for entries that are not files of a skill. Rejects path traversal. */
-function archivePath(name: string): string | null {
+export function archivePath(name: string): string | null {
   const normalized = name.replaceAll("\\", "/");
   if (normalized.endsWith("/")) return null;
   if (
