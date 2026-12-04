@@ -378,7 +378,7 @@ export const SettingsModal = createModal<SettingsModalProps, void>(
     <Dialog open={modal.visible} onOpenChange={(open) => !open && modal.resolve(undefined)}>
       <DialogContent
         // A phone gets the whole screen, with its own back and close buttons in the header.
-        className="flex h-[80vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-w-none! max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:ring-0 max-md:[&>[data-slot=dialog-close]]:hidden"
+        className="flex h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-3rem))] max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-w-none! max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:ring-0 max-md:[&>[data-slot=dialog-close]]:hidden"
       >
         <SettingsHeader />
         {/* Remount on every open so it starts at the requested section. */}

@@ -327,7 +327,6 @@
     }
   },
   "connectors": {
-    "description": "Kết nối Agent với các ứng dụng bạn đang dùng để Agent có thể tra cứu và thay đổi dữ liệu ở đó giúp bạn.",
     "connect": "Kết nối",
     "chooseFolder": "Chọn thư mục…",
     "addFolder": "Thêm thư mục",
@@ -419,7 +418,7 @@
       }
     },
     "custom": {
-      "action": "Thêm kết nối tùy chỉnh"
+      "action": "Tự thêm"
     }
   },
   "email": {

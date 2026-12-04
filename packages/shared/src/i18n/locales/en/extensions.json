@@ -333,7 +333,6 @@
     }
   },
   "connectors": {
-    "description": "Connect the agent to the apps you work in, so it can look things up and make changes there for you.",
     "connect": "Connect",
     "chooseFolder": "Choose folder…",
     "addFolder": "Add folder",
@@ -422,7 +421,7 @@
       "filesystem": { "description": "Read and change files inside one folder on this computer." }
     },
     "custom": {
-      "action": "Add custom connector"
+      "action": "Add custom"
     }
   },
   "email": {

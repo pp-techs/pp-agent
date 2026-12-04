@@ -645,26 +645,29 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
     ? t("email.cardTitle")
     : (detailsGroup?.preset.name ?? detailsCustom?.settings.name);
 
+  // Sits on the line of the first section's title.
+  const addCustom = !isWebApp && (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        setDetails(null);
+        setView({ kind: "form" });
+      }}
+    >
+      <PlusIcon />
+      {t("connectors.custom.action")}
+    </Button>
+  );
+  const heading = (title: string, action?: React.ReactNode) => (
+    <div className="flex min-h-8 items-center justify-between gap-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {action}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {t("connectors.description")}
-        </p>
-        {!isWebApp && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setDetails(null);
-              setView({ kind: "form" });
-            }}
-          >
-            <PlusIcon />
-            {t("connectors.custom.action")}
-          </Button>
-        )}
-      </div>
-
       {isWebApp && <ComputerOnlyNotice />}
 
       {overview.isError && (
@@ -676,7 +679,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       )}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-        <TabsList className="max-w-full overflow-x-auto">
+        <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
           {(["all", ...shownCategories] as const).map((value) => (
             <TabsTrigger key={value} value={value} className="px-3">
               {t(`connectors.categories.${value}`)}
@@ -686,7 +689,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
         <TabsContent value={tab} className="flex flex-col gap-6">
           {anyConnected && (
             <section className="flex flex-col gap-3">
-              <h3 className="text-sm font-medium">{t("connectors.sections.connected")}</h3>
+              {heading(t("connectors.sections.connected"), addCustom)}
               <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
                 {emailConnected && emailCard}
                 {shownConnected.map(presetCard)}
@@ -711,9 +714,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
 
           {anyAvailable && (
             <section className="flex flex-col gap-3">
-              {anyConnected && (
-                <h3 className="text-sm font-medium">{t("connectors.sections.available")}</h3>
-              )}
+              {heading(t("connectors.sections.available"), !anyConnected && addCustom)}
               <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
                 {emailAvailable && emailCard}
                 {shownAvailable.map(presetCard)}
