@@ -8,6 +8,13 @@ import type {
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -16,6 +23,7 @@ import {
 } from "@workspace/ui/components/dropdown-menu";
 import { Item, ItemDescription, ItemTitle } from "@workspace/ui/components/item";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
 import {
   FolderOpenIcon,
@@ -59,16 +67,20 @@ import {
   availablePresets,
   connectorHost,
   matchesPreset,
+  MCP_CATEGORIES,
   presetServer,
   serverName,
   type McpPreset,
+  type McpPresetCategory,
 } from "@/lib/mcp-catalog";
+
+type Tab = "all" | McpPresetCategory;
 
 type View = { kind: "list" } | { kind: "form"; name?: string } | { kind: "email"; name?: string };
 
 /**
  * One card: the service on the left (logo, name, what connecting does), the one thing to do with
- * it on the right as a square button, and the accounts already added underneath.
+ * it on the right as a square button, and one line about what is already added underneath.
  */
 function CardShell({
   logo,
@@ -83,7 +95,7 @@ function CardShell({
   description?: string;
   /** Connect, add another account, another hub, another folder: one button, its label read out only. */
   action?: React.ReactNode;
-  /** Under the header: the accounts of a service. */
+  /** Under the header: the summary of what is added. */
   children?: React.ReactNode;
   dimmed?: boolean;
 }) {
@@ -238,28 +250,66 @@ function EmailRow({
   );
 }
 
-/** How many accounts a card lists before offering the rest. */
-const ROWS_SHOWN = 3;
+type Tone = "ready" | "pending" | "failed" | "off";
 
-/** "Show 4 more" / "Show less" under a card that holds more accounts than it lists. */
-function MoreRows({
-  hidden,
-  open,
-  onToggle,
+const TONE_DOT: Record<Tone, string> = {
+  ready: "bg-emerald-500",
+  pending: "bg-amber-500",
+  failed: "bg-destructive",
+  off: "bg-muted-foreground/40",
+};
+
+/** The state a card reports for all of its servers: the one that most needs attention. */
+function serversTone(servers: readonly McpServerView[]): Tone {
+  const states = servers.map((server) => server.state);
+  if (states.includes("failed")) return "failed";
+  if (states.some((state) => ["needs-auth", "starting", "connecting"].includes(state)))
+    return "pending";
+  return states.includes("connected") ? "ready" : "off";
+}
+
+function mailboxesTone(mailboxes: readonly EmailAccountView[]): Tone {
+  if (mailboxes.some((account) => account.hasPassword && account.error)) return "failed";
+  return mailboxes.some((account) => !account.hasPassword) ? "pending" : "ready";
+}
+
+/** The one line a connected card shows instead of its rows, with the button that opens them. */
+function CardSummary({
+  tone,
+  text,
+  name,
+  onView,
 }: {
-  hidden: number;
-  open: boolean;
-  onToggle: () => void;
+  tone: Tone;
+  text: React.ReactNode;
+  name: string;
+  onView: () => void;
 }) {
   const { t } = useTranslation("extensions");
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="self-start rounded-lg px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-    >
-      {open ? t("connectors.rows.less") : t("connectors.rows.more", { count: hidden })}
-    </button>
+    <div className="flex items-center gap-2 rounded-xl bg-muted/50 py-1.5 pr-1.5 pl-3">
+      <span aria-hidden className={`size-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
+      <span role="status" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        {text}
+      </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={t("connectors.details.viewNamed", { name })}
+        onClick={onView}
+      >
+        {t("connectors.details.view")}
+      </Button>
+    </div>
+  );
+}
+
+/** A single server's state in words; the summary line draws the dot. */
+function StatusText({ server }: { server: McpServerView }) {
+  return (
+    <span className="[&_[aria-hidden]]:hidden">
+      <StatusLabel server={server} />
+    </span>
   );
 }
 
@@ -285,13 +335,9 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
   const signIn = useMcpSignIn(bridge);
   const [view, setView] = React.useState<View>({ kind: "list" });
   const [connecting, setConnecting] = React.useState<string | null>(null);
-  // Cards whose account list is fully open: the mailboxes, and one key per preset.
-  const [expanded, setExpanded] = React.useState<readonly string[]>([]);
-  const showsAll = (key: string) => expanded.includes(key);
-  const toggleAll = (key: string) =>
-    setExpanded((keys) =>
-      keys.includes(key) ? keys.filter((open) => open !== key) : [...keys, key],
-    );
+  const [tab, setTab] = React.useState<Tab>("all");
+  // The card whose details dialog is open: "email", a preset id, or `custom:<server name>`.
+  const [details, setDetails] = React.useState<string | null>(null);
 
   const servers = overview.data?.servers ?? [];
   const back = () => setView({ kind: "list" });
@@ -346,32 +392,36 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
             variant="outline"
             aria-label={t("email.add")}
             title={t("email.add")}
-            onClick={() => setView({ kind: "email" })}
+            onClick={() => {
+              setDetails(null);
+              setView({ kind: "email" });
+            }}
           >
             <PlusIcon />
           </Button>
         )
       }
     >
-      {(showsAll("email") ? mailboxes : mailboxes.slice(0, ROWS_SHOWN)).map((account) => (
-        <EmailRow
-          key={account.settings.name}
-          bridge={bridge}
-          account={account}
-          onEdit={() => setView({ kind: "email", name: account.settings.name })}
-        />
-      ))}
-      {mailboxes.length > ROWS_SHOWN && (
-        <MoreRows
-          hidden={mailboxes.length - ROWS_SHOWN}
-          open={showsAll("email")}
-          onToggle={() => toggleAll("email")}
+      {mailboxes.length > 0 && (
+        <CardSummary
+          tone={mailboxesTone(mailboxes)}
+          text={[
+            t("connectors.details.accounts", { count: mailboxes.length }),
+            mailboxesTone(mailboxes) === "failed" && t("email.state.failed"),
+            mailboxesTone(mailboxes) === "pending" && t("email.state.noPassword"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          name={t("email.cardTitle")}
+          onView={() => setDetails("email")}
         />
       )}
     </CardShell>
   );
-  const edit = (server: McpServerView) => () =>
+  const edit = (server: McpServerView) => () => {
+    setDetails(null);
     setView({ kind: "form", name: server.settings.name });
+  };
 
   async function connect(preset: McpPreset, existing: McpServerView[]) {
     let folder = "";
@@ -388,15 +438,15 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
     } else if (preset.setup === "address") {
       const typed = await PromptModal.show({
         title: t("connectors.address.title", { name: preset.name }),
-        description: t("connectors.address.description"),
+        description: t("connectors.address.description", { name: preset.name }),
         label: t("connectors.address.label"),
-        placeholder: t("connectors.address.placeholder"),
+        placeholder: preset.addressExample,
         initialValue: "",
         confirmLabel: t("connectors.connect"),
       });
       if (!typed) return;
       if (!addressPresetUrl(preset, typed)) {
-        toast.error(t("connectors.address.invalid", { example: "hub.acme.vn" }));
+        toast.error(t("connectors.address.invalid", { example: preset.addressExample }));
         return;
       }
       address = typed;
@@ -441,6 +491,8 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       token,
       googleClient: GOOGLE_CLIENT,
     });
+    // A card whose last server was removed from its dialog must not reopen it.
+    setDetails(null);
     setConnecting(preset.id);
     const added = await save.mutateAsync({ server }).then(
       () => true,
@@ -461,7 +513,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
 
   function presetCard({ preset, servers: own }: { preset: McpPreset; servers: McpServerView[] }) {
     const folder = preset.setup === "folder";
-    const hub = preset.setup === "address";
+    const address = preset.setup === "address";
     const first = own.length === 0;
     // An open server is one; every other kind can be added again (another account, another hub).
     const canAdd = !isWebApp && (first || preset.setup !== "open");
@@ -470,8 +522,8 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       : t(
           folder
             ? "connectors.addFolder"
-            : hub
-              ? "connectors.addHub"
+            : address
+              ? "connectors.addAddress"
               : "connectors.addAccount.action",
         );
     return (
@@ -495,32 +547,71 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
           )
         }
       >
-        {(showsAll(preset.id) ? own : own.slice(0, ROWS_SHOWN)).map((server) => (
-          <ServerRow
-            key={server.settings.name}
-            bridge={bridge}
-            server={server}
-            label={rowLabel(preset, server.settings, own.length > 1, t("connectors.mainAccount"))}
-            hint={
-              preset.googleScopes
-                ? t("connectors.googleRefused")
-                : preset.setup === "token"
-                  ? t("connectors.tokenRefused")
-                  : undefined
+        {own.length > 0 && (
+          <CardSummary
+            tone={serversTone(own)}
+            text={
+              own.length > 1 ? (
+                [
+                  t("connectors.details.accounts", { count: own.length }),
+                  serversTone(own) === "failed" && t("mcp.states.failed"),
+                  own.some((server) => server.state === "needs-auth") && t("mcp.states.needsAuth"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              ) : (
+                <StatusText server={own[0]!} />
+              )
             }
-            onEdit={edit(server)}
-          />
-        ))}
-        {own.length > ROWS_SHOWN && (
-          <MoreRows
-            hidden={own.length - ROWS_SHOWN}
-            open={showsAll(preset.id)}
-            onToggle={() => toggleAll(preset.id)}
+            name={preset.name}
+            onView={() => setDetails(preset.id)}
           />
         )}
       </CardShell>
     );
   }
+
+  function presetRows({ preset, servers: own }: { preset: McpPreset; servers: McpServerView[] }) {
+    return own.map((server) => (
+      <ServerRow
+        key={server.settings.name}
+        bridge={bridge}
+        server={server}
+        label={rowLabel(preset, server.settings, own.length > 1, t("connectors.mainAccount"))}
+        hint={
+          preset.googleScopes
+            ? t("connectors.googleRefused")
+            : preset.setup === "token"
+              ? t("connectors.tokenRefused")
+              : undefined
+        }
+        onEdit={edit(server)}
+      />
+    ));
+  }
+
+  // A category with no card has no tab: without a Google client there are no Google presets.
+  const shownCategories = MCP_CATEGORIES.filter((category) =>
+    groups.some((group) => group.preset.category === category),
+  );
+  const inTab = (category: McpPresetCategory) => tab === "all" || tab === category;
+  // The mailbox card is not a preset; it is listed with the work services.
+  const showsEmail = inTab("work");
+  const shownConnected = connected.filter((group) => inTab(group.preset.category));
+  const shownAvailable = available.filter((group) => inTab(group.preset.category));
+  // Servers that match no preset have no category, so only "All" lists them.
+  const shownCustom = tab === "all" ? custom : [];
+  const emailConnected = showsEmail && mailboxes.length > 0;
+  const emailAvailable = showsEmail && mailboxes.length === 0;
+  const anyConnected = shownConnected.length + shownCustom.length > 0 || emailConnected;
+  const anyAvailable = shownAvailable.length > 0 || emailAvailable;
+
+  const detailsGroup = connected.find((group) => group.preset.id === details);
+  const detailsCustom = custom.find((server) => details === `custom:${server.settings.name}`);
+  const detailsEmail = details === "email" && mailboxes.length > 0;
+  const detailsTitle = detailsEmail
+    ? t("email.cardTitle")
+    : (detailsGroup?.preset.name ?? detailsCustom?.settings.name);
 
   return (
     <div className="flex flex-col gap-6">
@@ -529,7 +620,13 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
           {t("connectors.description")}
         </p>
         {!isWebApp && (
-          <Button variant="outline" onClick={() => setView({ kind: "form" })}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDetails(null);
+              setView({ kind: "form" });
+            }}
+          >
             <PlusIcon />
             {t("connectors.custom.action")}
           </Button>
@@ -546,37 +643,86 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
         </Alert>
       )}
 
-      {connected.length + custom.length + (mailboxes.length > 0 ? 1 : 0) > 0 && (
-        <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-medium">{t("connectors.sections.connected")}</h3>
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {mailboxes.length > 0 && emailCard}
-            {connected.map(presetCard)}
-            {custom.map((server) => (
-              <CardShell
-                key={server.settings.name}
-                logo={<BrandLogo src={null} fallback={<PlugIcon />} />}
-                title={server.settings.name}
-                description={server.settings.description}
-              >
-                <ServerRow bridge={bridge} server={server} onEdit={edit(server)} />
-              </CardShell>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {available.length > 0 && (
-        <section className="flex flex-col gap-3">
-          {(connected.length > 0 || custom.length > 0 || mailboxes.length > 0) && (
-            <h3 className="text-sm font-medium">{t("connectors.sections.available")}</h3>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
+        <TabsList className="max-w-full overflow-x-auto">
+          {(["all", ...shownCategories] as const).map((value) => (
+            <TabsTrigger key={value} value={value} className="px-3">
+              {t(`connectors.categories.${value}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={tab} className="flex flex-col gap-6">
+          {anyConnected && (
+            <section className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium">{t("connectors.sections.connected")}</h3>
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                {emailConnected && emailCard}
+                {shownConnected.map(presetCard)}
+                {shownCustom.map((server) => (
+                  <CardShell
+                    key={server.settings.name}
+                    logo={<BrandLogo src={null} fallback={<PlugIcon />} />}
+                    title={server.settings.name}
+                    description={server.settings.description}
+                  >
+                    <CardSummary
+                      tone={serversTone([server])}
+                      text={<StatusText server={server} />}
+                      name={server.settings.name}
+                      onView={() => setDetails(`custom:${server.settings.name}`)}
+                    />
+                  </CardShell>
+                ))}
+              </div>
+            </section>
           )}
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {mailboxes.length === 0 && emailCard}
-            {available.map(presetCard)}
+
+          {anyAvailable && (
+            <section className="flex flex-col gap-3">
+              {anyConnected && (
+                <h3 className="text-sm font-medium">{t("connectors.sections.available")}</h3>
+              )}
+              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                {emailAvailable && emailCard}
+                {shownAvailable.map(presetCard)}
+              </div>
+            </section>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={detailsTitle !== undefined} onOpenChange={(open) => !open && setDetails(null)}>
+        <DialogContent className="max-h-[80vh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{detailsTitle}</DialogTitle>
+            <DialogDescription>
+              {detailsEmail
+                ? t("email.cardDescription")
+                : detailsGroup
+                  ? t(`connectors.items.${detailsGroup.preset.id}.description`)
+                  : detailsCustom?.settings.description}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex min-w-0 flex-col gap-2 overflow-y-auto">
+            {detailsEmail &&
+              mailboxes.map((account) => (
+                <EmailRow
+                  key={account.settings.name}
+                  bridge={bridge}
+                  account={account}
+                  onEdit={() => {
+                    setDetails(null);
+                    setView({ kind: "email", name: account.settings.name });
+                  }}
+                />
+              ))}
+            {detailsGroup && presetRows(detailsGroup)}
+            {detailsCustom && (
+              <ServerRow bridge={bridge} server={detailsCustom} onEdit={edit(detailsCustom)} />
+            )}
           </div>
-        </section>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

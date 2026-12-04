@@ -5,6 +5,7 @@ import {
   availablePresets,
   connectorHost,
   matchesPreset,
+  MCP_CATEGORIES,
   MCP_PRESETS,
   presetServer,
   serverName,
@@ -180,5 +181,17 @@ describe("MCP catalog", () => {
     expect(() => presetServer(github, { name: "github", description: "", token: " " })).toThrow();
     expect(matchesPreset(github, server)).toBe(true);
     expect(matchesPreset(preset("notion"), server)).toBe(false);
+  });
+
+  test("every preset is listed under a known category", () => {
+    for (const item of MCP_PRESETS) expect(MCP_CATEGORIES).toContain(item.category);
+    expect(preset("slides").category).toBe("google");
+    expect(preset("chat").category).toBe("google");
+  });
+
+  test("Metabase is reached at the person's own address", () => {
+    expect(addressPresetUrl(preset("metabase"), "metabase.acme.vn/dashboard/1")).toBe(
+      "https://metabase.acme.vn/api/metabase-mcp",
+    );
   });
 });

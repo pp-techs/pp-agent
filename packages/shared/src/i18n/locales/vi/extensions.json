@@ -291,6 +291,13 @@
     "addFolder": "Thêm thư mục",
     "mainAccount": "Tài khoản chính",
     "googleRefused": "Google từ chối truy cập. Trong project Google Cloud của ứng dụng, hãy bật cả API của dịch vụ (ví dụ Gmail API) lẫn MCP API của nó (Gmail MCP API), và kiểm tra tài khoản này là test user.",
+    "categories": {
+      "all": "Tất cả",
+      "google": "Google",
+      "work": "Công việc",
+      "developer": "Lập trình",
+      "local": "Trên máy này"
+    },
     "sections": {
       "connected": "Đã kết nối",
       "available": "Có sẵn"
@@ -309,17 +316,17 @@
       "placeholder": "••••••••"
     },
     "tokenRefused": "Token bị từ chối. Hãy kiểm tra token chưa hết hạn hay bị thu hồi, và có quyền với các repository bạn cần. Bạn có thể thay token từ menu › Sửa.",
-    "addHub": "Thêm hub",
+    "addAddress": "Thêm địa chỉ khác",
     "address": {
       "title": "Địa chỉ {{name}}",
-      "description": "Nhập địa chỉ hub của công ty bạn — địa chỉ bạn vẫn mở trong trình duyệt.",
-      "label": "Địa chỉ hub",
-      "placeholder": "hub.congty.vn",
+      "description": "Nhập địa chỉ {{name}} của công ty bạn — địa chỉ bạn vẫn mở trong trình duyệt.",
+      "label": "Địa chỉ",
       "invalid": "Địa chỉ phải bắt đầu bằng https, ví dụ {{example}}."
     },
-    "rows": {
-      "more": "Xem thêm {{count}}",
-      "less": "Thu gọn"
+    "details": {
+      "view": "Chi tiết",
+      "viewNamed": "Xem chi tiết {{name}}",
+      "accounts_other": "{{count}} tài khoản"
     },
     "items": {
       "github": {
@@ -330,6 +337,12 @@
       "drive": { "description": "Tìm và đọc tệp trong Google Drive, và lưu tệp mới." },
       "docs": { "description": "Đọc và chỉnh sửa tài liệu trong Google Docs." },
       "sheets": { "description": "Đọc và chỉnh sửa bảng tính trong Google Sheets." },
+      "slides": { "description": "Đọc và chỉnh sửa bản trình bày trong Google Trang trình bày." },
+      "chat": { "description": "Tìm cuộc trò chuyện, đọc và gửi tin nhắn trong Google Chat." },
+      "canva": { "description": "Tìm, tạo và xuất thiết kế trong Canva." },
+      "metabase": {
+        "description": "Tìm dashboard, câu hỏi và truy vấn dữ liệu trong Metabase của công ty."
+      },
       "notion": {
         "description": "Tìm kiếm và chỉnh sửa trang, cơ sở dữ liệu trong không gian làm việc Notion của bạn."
       },

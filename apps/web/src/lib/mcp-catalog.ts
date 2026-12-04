@@ -1,13 +1,17 @@
 import type { McpOAuthClient, McpServerSettings } from "@workspace/shared";
 
 import atlassian from "../assets/connectors/atlassian.svg";
+import canva from "../assets/connectors/canva.svg";
 import github from "../assets/connectors/github.svg";
 import gmail from "../assets/connectors/gmail.svg";
 import googleCalendar from "../assets/connectors/google-calendar.svg";
+import googleChat from "../assets/connectors/google-chat.svg";
 import googleDocs from "../assets/connectors/google-docs.svg";
 import googleDrive from "../assets/connectors/google-drive.svg";
 import googleSheets from "../assets/connectors/google-sheets.svg";
+import googleSlides from "../assets/connectors/google-slides.svg";
 import linear from "../assets/connectors/linear.svg";
+import metabase from "../assets/connectors/metabase.svg";
 import notion from "../assets/connectors/notion.svg";
 import ppHub from "../assets/connectors/pp-hub.svg";
 import sentry from "../assets/connectors/sentry.svg";
@@ -29,7 +33,7 @@ export type McpPresetSetup =
   | "token"
   /** Nothing: the server is open. */
   | "open"
-  /** An address the person types (their company's hub); the preset's path is appended to it. */
+  /** An address the person types (their company's own server); the preset's path is appended to it. */
   | "address"
   /** A folder on this computer, picked in the system dialog and appended to the command. */
   | "folder";
@@ -47,15 +51,24 @@ export type McpPresetId =
   | "drive"
   | "docs"
   | "sheets"
+  | "slides"
+  | "chat"
   | "notion"
   | "atlassian"
   | "linear"
+  | "canva"
+  | "metabase"
   | "stripe"
   | "supabase"
   | "sentry"
   | "context7"
   | "pp-hub"
   | "filesystem";
+
+/** The headings the cards are listed under, in this order. */
+export const MCP_CATEGORIES = ["google", "work", "developer", "local"] as const;
+
+export type McpPresetCategory = (typeof MCP_CATEGORIES)[number];
 
 /**
  * A server Settings can add in one step. `id` is the default server name (letters, digits, `_`, `-`);
@@ -64,6 +77,7 @@ export type McpPresetId =
 export interface McpPreset {
   id: McpPresetId;
   name: string;
+  category: McpPresetCategory;
   /** Brand logo bundled with the app (the renderer's CSP blocks remote images); null shows a generic icon. */
   logo: string | null;
   setup: McpPresetSetup;
@@ -84,6 +98,8 @@ export interface McpPreset {
    * offline_access` even though the hub's tokens carry no scopes.
    */
   scope?: string;
+  /** `address` presets: an example address, shown in the empty field. */
+  addressExample?: string;
   /** `token` presets: the page where the person creates the token, shown when asking for it. */
   tokenUrl?: string;
 }
@@ -96,6 +112,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "github",
     name: "GitHub",
+    category: "developer",
     logo: github,
     setup: "token",
     // GitHub's authorization server registers no OAuth clients, so the server is reached with a
@@ -106,6 +123,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "gmail",
     name: "Gmail",
+    category: "google",
     logo: gmail,
     setup: "oauth",
     connection: { transport: "http", url: "https://gmailmcp.googleapis.com/mcp/v1" },
@@ -114,6 +132,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "calendar",
     name: "Google Calendar",
+    category: "google",
     logo: googleCalendar,
     setup: "oauth",
     connection: { transport: "http", url: "https://calendarmcp.googleapis.com/mcp/v1" },
@@ -126,6 +145,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "drive",
     name: "Google Drive",
+    category: "google",
     logo: googleDrive,
     setup: "oauth",
     connection: { transport: "http", url: "https://drivemcp.googleapis.com/mcp/v1" },
@@ -134,6 +154,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "docs",
     name: "Google Docs",
+    category: "google",
     logo: googleDocs,
     setup: "oauth",
     connection: { transport: "http", url: "https://docsmcp.googleapis.com/mcp/v1" },
@@ -142,14 +163,41 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "sheets",
     name: "Google Sheets",
+    category: "google",
     logo: googleSheets,
     setup: "oauth",
     connection: { transport: "http", url: "https://sheetsmcp.googleapis.com/mcp/v1" },
     googleScopes: google("drive.readonly", "drive.file", "spreadsheets.readonly", "spreadsheets"),
   },
   {
+    id: "slides",
+    name: "Google Slides",
+    category: "google",
+    logo: googleSlides,
+    setup: "oauth",
+    connection: { transport: "http", url: "https://slidesmcp.googleapis.com/mcp/v1" },
+    googleScopes: google("drive.readonly", "drive.file", "presentations.readonly", "presentations"),
+  },
+  {
+    id: "chat",
+    name: "Google Chat",
+    category: "google",
+    logo: googleChat,
+    setup: "oauth",
+    connection: { transport: "http", url: "https://chatmcp.googleapis.com/mcp/v1" },
+    googleScopes: google(
+      "chat.spaces.readonly",
+      "chat.memberships.readonly",
+      "chat.messages.readonly",
+      "chat.messages.create",
+      "chat.users.readstate",
+      "chat.users.spacesettings",
+    ),
+  },
+  {
     id: "notion",
     name: "Notion",
+    category: "work",
     logo: notion,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.notion.com/mcp" },
@@ -157,6 +205,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "atlassian",
     name: "Atlassian",
+    category: "work",
     logo: atlassian,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.atlassian.com/v2/mcp" },
@@ -164,13 +213,33 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "linear",
     name: "Linear",
+    category: "work",
     logo: linear,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.linear.app/mcp" },
   },
   {
+    id: "canva",
+    name: "Canva",
+    category: "work",
+    logo: canva,
+    setup: "oauth",
+    connection: { transport: "http", url: "https://mcp.canva.com/mcp" },
+  },
+  {
+    id: "metabase",
+    name: "Metabase",
+    category: "work",
+    logo: metabase,
+    // Every Metabase serves its own MCP server and registers the app as a client on the fly.
+    setup: "address",
+    connection: { transport: "http", path: "/api/metabase-mcp" },
+    addressExample: "metabase.acme.vn",
+  },
+  {
     id: "stripe",
     name: "Stripe",
+    category: "developer",
     logo: stripe,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.stripe.com" },
@@ -178,6 +247,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "supabase",
     name: "Supabase",
+    category: "developer",
     logo: supabase,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.supabase.com/mcp" },
@@ -185,6 +255,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "sentry",
     name: "Sentry",
+    category: "developer",
     logo: sentry,
     setup: "oauth",
     connection: { transport: "http", url: "https://mcp.sentry.dev/mcp" },
@@ -192,6 +263,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "context7",
     name: "Context7",
+    category: "developer",
     // Context7 is an Upstash product and has no logo of its own in the library.
     logo: upstash,
     setup: "open",
@@ -200,9 +272,11 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "pp-hub",
     name: "PP Hub",
+    category: "work",
     logo: ppHub,
     setup: "address",
     connection: { transport: "http", path: "/mcp/" },
+    addressExample: "hub.acme.vn",
     // Each company runs its own hub, and every hub signs in through Logto, which registers no
     // clients: the app names itself with its Client ID Metadata Document instead. Logto always
     // asks for consent, and denies a request that names no scope, so these are asked for — the
@@ -213,6 +287,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
   {
     id: "filesystem",
     name: "Filesystem",
+    category: "local",
     logo: null,
     setup: "folder",
     connection: {
