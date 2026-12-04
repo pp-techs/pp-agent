@@ -9,6 +9,23 @@
     "installed": "Đã thêm",
     "added": "Đã thêm {{name}}. Kết nối cần đăng nhập nằm trong mục Connectors.",
     "installedAs": "Bạn đã có một plugin cùng tên, nên gói này được thêm với tên {{name}}.",
+    "scope": {
+      "title": "Dùng {{name}} ở đâu?",
+      "description": "Một cuộc trò chuyện nhận gói của agent cộng với gói của workspace.",
+      "everywhere": "Mọi nơi",
+      "agents": "Với các agent",
+      "workspaces": "Trong các workspace",
+      "connections": "Ở đó agent cũng dùng được các kết nối của gói: {{names}}.",
+      "usedIn": "Đang dùng ở: {{names}}",
+      "nowhere": "Chưa dùng ở đâu",
+      "change": "Dùng ở đâu"
+    },
+    "toggles": {
+      "legend": "Gói plugin",
+      "agents": "Skill và kết nối có sẵn mà agent này dùng. Workspace có thể thêm gói khác.",
+      "workspaces": "Skill và kết nối được thêm cho các cuộc trò chuyện trong workspace này, ngoài gói của agent.",
+      "everywhere": "Đang dùng ở mọi nơi."
+    },
     "needsProgram": "Skill của gói này có thể không chạy: chúng cần một chương trình mà plugin chạy trên máy.",
     "leftOut": "Không được thêm vì ứng dụng không chạy: {{parts}}.",
     "parts": {

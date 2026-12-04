@@ -9,6 +9,23 @@
     "installed": "Added",
     "added": "{{name}} was added. Connections that need a sign-in are in Connectors.",
     "installedAs": "You already have a plugin with this name, so this one is added as {{name}}.",
+    "scope": {
+      "title": "Where should {{name}} be used?",
+      "description": "A conversation gets the plugins of its agent plus those of its workspace.",
+      "everywhere": "Everywhere",
+      "agents": "With these agents",
+      "workspaces": "In these workspaces",
+      "connections": "There the agent can also use its connections: {{names}}.",
+      "usedIn": "Used by: {{names}}",
+      "nowhere": "Not used anywhere yet",
+      "change": "Where"
+    },
+    "toggles": {
+      "legend": "Plugins",
+      "agents": "Ready-made skills and connections this agent has. A workspace can add more.",
+      "workspaces": "Ready-made skills and connections added to conversations in this workspace, on top of the agent's.",
+      "everywhere": "Used everywhere."
+    },
     "needsProgram": "Its skills may not work: they need a program the plugin would run on this computer.",
     "leftOut": "Not added, because the app does not run them: {{parts}}.",
     "parts": {

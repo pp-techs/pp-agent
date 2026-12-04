@@ -1019,6 +1019,7 @@ export const REMOTE_LOCAL_ONLY_COMMANDS = [
   "preview_plugin_source",
   "install_plugin",
   "remove_plugin",
+  "set_plugin_scope",
   // A bundle carries mcp.json's plain-text keys and can turn the shell and yolo mode on.
   "export_config",
   "import_config",
@@ -1666,7 +1667,11 @@ export interface AgentCommandMap {
   list_plugins: { params: NoParams; result: PluginSummary[] };
   /** Lists the plugins of a public GitHub repository and what each would add. */
   preview_plugin_source: { params: { source: string }; result: PluginSourcePreview };
-  install_plugin: { params: { source: string; name: string }; result: PluginSummary[] };
+  install_plugin: {
+    params: { source: string; name: string; scope: PluginScope };
+    result: PluginSummary[];
+  };
+  set_plugin_scope: { params: { name: string; scope: PluginScope }; result: PluginSummary[] };
   remove_plugin: { params: { name: string }; result: PluginSummary[] };
 
   list_mcp_servers: { params: NoParams; result: McpOverview };
@@ -2364,8 +2369,39 @@ export interface ComputerStatus {
 }
 
 /** An installed plugin (Claude Code's format) and what it added. */
+/** Where an installed plugin is used: everywhere, or with these agents and in these workspaces. */
+export interface PluginScope {
+  everywhere: boolean;
+  agents: string[];
+  workspaces: string[];
+}
+
+/** Whether a plugin is on for a conversation: its agent's plugins plus its workspace's. */
+export function pluginInScope(scope: PluginScope, agentId: string, workspaceId: string): boolean {
+  return (
+    scope.everywhere || scope.agents.includes(agentId) || scope.workspaces.includes(workspaceId)
+  );
+}
+
+/**
+ * Whether plugins let a conversation use a skill or connection; undefined when no plugin holds it,
+ * so the agent's own list decides.
+ */
+export function pluginRule(
+  plugins: readonly Pick<PluginSummary, "skills" | "servers" | "scope">[],
+  kind: "skills" | "servers",
+  name: string,
+  agentId: string,
+  workspaceId: string,
+): boolean | undefined {
+  const holders = plugins.filter((plugin) => plugin[kind].includes(name));
+  if (holders.length === 0) return undefined;
+  return holders.some((plugin) => pluginInScope(plugin.scope, agentId, workspaceId));
+}
+
 export interface PluginSummary {
   name: string;
+  scope: PluginScope;
   description: string;
   version?: string;
   /** The GitHub address it came from. */

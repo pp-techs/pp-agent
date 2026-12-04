@@ -17,6 +17,7 @@ import type {
   VoiceModelPreset,
   VoiceSettings,
   ZaloStatus,
+  PluginScope,
 } from "@workspace/shared";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -490,8 +491,18 @@ function useInvalidatePlugins() {
 export function useInstallPlugin(bridge: DesktopBridge) {
   const invalidate = useInvalidatePlugins();
   return useMutation({
-    mutationFn: (input: { source: string; name: string }) =>
+    mutationFn: (input: { source: string; name: string; scope: PluginScope }) =>
       bridge.agent.command({ type: "install_plugin", ...input }),
+    onSettled: invalidate,
+  });
+}
+
+export function useSetPluginScope(bridge: DesktopBridge) {
+  const invalidate = useInvalidatePlugins();
+  return useMutation({
+    mutationFn: (input: { name: string; scope: PluginScope }) =>
+      bridge.agent.command({ type: "set_plugin_scope", ...input }),
+    onError: showError,
     onSettled: invalidate,
   });
 }

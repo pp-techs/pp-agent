@@ -145,6 +145,24 @@ describe("plugins", () => {
     expect(mcp.servers()).toEqual([]);
   });
 
+  test("is used only where chosen: its agents plus its workspaces", async () => {
+    const plugins = library(MARKETPLACE);
+    await plugins.install("o/repo", "office", [], {
+      everywhere: false,
+      agents: ["hr"],
+      workspaces: ["tet"],
+    });
+    expect(plugins.access("hr", "default").skill("office-minutes")).toBe(true);
+    expect(plugins.access("other", "tet").server("notion")).toBe(true);
+    expect(plugins.access("other", "default").skill("office-minutes")).toBe(false);
+    expect(plugins.access("other", "default").server("notion")).toBe(false);
+    // Not a plugin's: the agent's own lists decide.
+    expect(plugins.access("other", "default").skill("mine")).toBeUndefined();
+
+    await plugins.setScope("office", { everywhere: true, agents: [], workspaces: [] });
+    expect(plugins.access("other", "default").skill("office-minutes")).toBe(true);
+  });
+
   test("refuses a repository that is not a plugin", async () => {
     await expect(library({ "README.md": "x" }).preview("o/repo")).rejects.toThrow();
   });

@@ -26,6 +26,7 @@ import { toast } from "sonner";
 
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
 import { WorkspaceMemoryGroup } from "@/components/settings/memory-section";
+import { usePluginToggles } from "@/components/settings/plugin-toggles";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import {
   useSaveWorkspace,
@@ -138,6 +139,7 @@ function WorkspaceForm({
   const save = useSaveWorkspace(bridge);
   const saveRules = useSaveWorkspaceInstructions(bridge);
   const agents = useQuery(agentsQuery(bridge));
+  const pluginToggles = usePluginToggles(bridge, "workspaces", workspace?.id);
   // AGENTS.md can only be read once the workspace (and so its folder) exists.
   const fileQuery = useQuery({
     ...workspaceInstructionsQuery(bridge, workspace?.id ?? ""),
@@ -185,6 +187,7 @@ function WorkspaceForm({
       // The folder of a new workspace exists only after it is saved, so AGENTS.md follows.
       if (rules !== null && rules !== (file?.content ?? ""))
         await saveRules.mutateAsync({ id: saved.id, content: rules });
+      pluginToggles.apply(saved.id);
       toast.success(t("workspaceEditor.saved", { name: saved.name }));
       onDone();
     } catch {
@@ -299,6 +302,7 @@ function WorkspaceForm({
             </Select>
           </Field>
         </OptionGroup>
+        {pluginToggles.group}
       </FieldGroup>
       {save.isError && <FieldError>{save.error.message}</FieldError>}
       {saveRules.isError && <FieldError>{saveRules.error.message}</FieldError>}

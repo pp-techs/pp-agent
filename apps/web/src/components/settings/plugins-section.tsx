@@ -1,9 +1,10 @@
 import * as React from "react";
-import type {
-  DesktopBridge,
-  PluginSourcePreview,
-  PluginSummary,
-  SourcePlugin,
+import {
+  DEFAULT_AGENT_ID,
+  type DesktopBridge,
+  type PluginSourcePreview,
+  type PluginSummary,
+  type SourcePlugin,
 } from "@workspace/shared";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -22,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
+import { PluginScopeModal } from "@/components/modals/plugin-scope-modal";
 import { ComputerOnlyNotice } from "@/components/settings/computer-only-notice";
 import { isWebApp } from "@/lib/bridge";
 import {
@@ -29,7 +31,10 @@ import {
   useInstallPlugin,
   usePreviewPluginSource,
   useRemovePlugin,
+  useSetPluginScope,
 } from "@/lib/extension-queries";
+import { agentsQuery, workspacesQuery } from "@/lib/queries";
+import { useChatStore } from "@/stores/chat-store";
 
 /** What a plugin holds, in one line. */
 function Contents({ skills, servers }: { skills: number; servers: number }) {
@@ -122,10 +127,20 @@ function AddPlugin({ bridge }: { bridge: DesktopBridge }) {
     preview.mutate(wanted, { onSuccess: (result) => setFound({ source: wanted, result }) });
   }
 
-  function add(name: string) {
+  async function add({ name, servers }: SourcePlugin) {
     if (!found) return;
+    // Starts with the agent in use, so a new plugin does not spread to the others by itself.
+    const agentId = useChatStore.getState().agent?.id ?? DEFAULT_AGENT_ID;
+    const scope = await PluginScopeModal.show({
+      bridge,
+      name,
+      scope: { everywhere: false, agents: [agentId], workspaces: [] },
+      confirmLabel: t("plugins.install"),
+      connections: servers.map((server) => server.name),
+    });
+    if (!scope) return;
     install.mutate(
-      { source: found.source, name },
+      { source: found.source, name, scope },
       {
         onSuccess: () => {
           toast.success(t("plugins.added", { name }));
@@ -178,7 +193,7 @@ function AddPlugin({ bridge }: { bridge: DesktopBridge }) {
               plugin={plugin}
               busy={install.isPending}
               installing={install.isPending && install.variables.name === plugin.name}
-              onInstall={() => add(plugin.name)}
+              onInstall={() => void add(plugin)}
             />
           ))}
         </>
@@ -191,6 +206,30 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
   const { t } = useTranslation(["extensions", "common"]);
   const plugins = useQuery(pluginsQuery(bridge));
   const remove = useRemovePlugin(bridge);
+  const setScope = useSetPluginScope(bridge);
+  const agents = useQuery(agentsQuery(bridge));
+  const workspaces = useQuery(workspacesQuery(bridge));
+
+  function usedIn({ scope }: PluginSummary) {
+    if (scope.everywhere) return t("plugins.scope.everywhere");
+    const names = [
+      ...(agents.data ?? []).filter((agent) => scope.agents.includes(agent.id)),
+      ...(workspaces.data ?? []).filter((workspace) => scope.workspaces.includes(workspace.id)),
+    ].map((item) => `${item.icon} ${item.name}`);
+    return names.length > 0
+      ? t("plugins.scope.usedIn", { names: names.join(", ") })
+      : t("plugins.scope.nowhere");
+  }
+
+  async function onChangeScope(plugin: PluginSummary) {
+    const scope = await PluginScopeModal.show({
+      bridge,
+      name: plugin.name,
+      scope: plugin.scope,
+      confirmLabel: t("common:actions.save"),
+    });
+    if (scope) setScope.mutate({ name: plugin.name, scope });
+  }
 
   async function onRemove(plugin: PluginSummary) {
     const confirmed = await ConfirmModal.show({
@@ -220,9 +259,13 @@ export function PluginsSection({ bridge }: { bridge: DesktopBridge }) {
                 {plugin.description && <ItemDescription>{plugin.description}</ItemDescription>}
                 <span className="truncate text-xs text-muted-foreground">{plugin.source}</span>
                 <Contents skills={plugin.skills.length} servers={plugin.servers.length} />
+                <span className="text-xs text-muted-foreground">{usedIn(plugin)}</span>
               </ItemContent>
               {!isWebApp && (
                 <ItemActions>
+                  <Button size="sm" variant="outline" onClick={() => void onChangeScope(plugin)}>
+                    {t("plugins.scope.change")}
+                  </Button>
                   <Button
                     size="icon-sm"
                     variant="ghost"

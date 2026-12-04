@@ -1158,7 +1158,12 @@ export class AgentHost {
           command.source,
           command.name,
           services.settings.get().disabledSkills,
+          command.scope,
         );
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        return services.plugins.list();
+      case "set_plugin_scope":
+        await services.plugins.setScope(command.name, command.scope);
         this.changed(["skills", "mcp"], { reload: true, mcp: true });
         return services.plugins.list();
       case "remove_plugin":
@@ -2830,6 +2835,7 @@ export class AgentHost {
       skillsOverride: (base) => {
         const disabled = settings.get().disabledSkills;
         const allowed = scope.agent().skills;
+        const plugins = this.pluginAccess(scope.agent().id, scope.workspace().id);
         // A folder's own skills load only once the person trusted that workspace for skills.
         const workspaceTrusted = this.skillsTrusted(cwd);
         return {
@@ -2837,9 +2843,9 @@ export class AgentHost {
             (skill) =>
               (workspaceTrusted || isInside(resolve(skills.dir), resolve(skill.filePath))) &&
               !disabled.includes(skill.name) &&
-              // The agent's list is the last, closest filter over the installed and the
-              // workspace's skills.
-              (allowed === null || allowed.includes(skill.name)),
+              // A plugin's skill follows where the plugin is used; the agent's list is the
+              // filter over every other installed and workspace skill.
+              (plugins.skill(skill.name) ?? (allowed === null || allowed.includes(skill.name))),
           ),
           diagnostics: base.diagnostics,
         };
@@ -2903,6 +2909,7 @@ export class AgentHost {
               model: findAvailable(runtime, agent.model),
               tools: helperTools(settings.get(), agent.tools),
               skills: agent.skills,
+              skillRule: this.pluginAccess(agent.id, scope.workspace().id).skill,
             })),
           pathRules: () => this.pathRules(),
           skillPaths: () =>
@@ -2964,10 +2971,9 @@ export class AgentHost {
       todoReminded: false,
       skillsBefore: Promise.resolve(""),
       questions: new Map(),
-      mcpServers: new McpRegistrations(mcpConfig, (name) => {
-        const { mcpServers } = this.agentOf(state);
-        return mcpServers === null || mcpServers.includes(name);
-      }),
+      mcpServers: new McpRegistrations(mcpConfig, (name) =>
+        this.usesServer(this.agentOf(state), this.workspaceOf(state).id, name),
+      ),
       running: false,
       pendingTitle: null,
       memoryTimer: null,
@@ -5096,9 +5102,8 @@ export class AgentHost {
           }
         }
       }
-      mcpServers = new McpRegistrations(
-        mcpConfig,
-        (name) => agent.mcpServers === null || agent.mcpServers.includes(name),
+      mcpServers = new McpRegistrations(mcpConfig, (name) =>
+        this.usesServer(agent, workspace.id, name),
       );
       session = await this.buildSession(manager, null, {
         agent: () => agent,
@@ -5852,10 +5857,9 @@ export class AgentHost {
       manager.appendCustomEntry(ORIGIN_ENTRY_TYPE, { kind: "chat" });
       manager.appendSessionInfo(channelTitle(channel.label, new Date(), currentLanguage()));
     }
-    const mcpServers = new McpRegistrations(mcpConfig, (name) => {
-      const { mcpServers: allowed } = findAgent(settings.get().agents, agent.id);
-      return allowed === null || allowed.includes(name);
-    });
+    const mcpServers = new McpRegistrations(mcpConfig, (name) =>
+      this.usesServer(findAgent(settings.get().agents, agent.id), workspace.id, name),
+    );
     const runtime: ChatRuntime & { agentId: string; workspaceId: string } = {
       turn: null,
       pending: new Set(),
@@ -6323,6 +6327,18 @@ export class AgentHost {
     return agent;
   }
 
+  private pluginAccess(agentId: string, workspaceId: string) {
+    return this.requireServices().plugins.access(agentId, workspaceId);
+  }
+
+  /** A plugin's connection follows where the plugin is used; any other, the agent's list. */
+  private usesServer(agent: AgentProfile, workspaceId: string, name: string): boolean {
+    return (
+      this.pluginAccess(agent.id, workspaceId).server(name) ??
+      (agent.mcpServers === null || agent.mcpServers.includes(name))
+    );
+  }
+
   /** MCP commands reach only the servers the open conversation's agent connects to. */
   private requireUsedServer(name: string): void {
     if (!this.mcpServers.uses(name))
@@ -6423,9 +6439,9 @@ function agentChanges(
   switched: boolean,
 ): Partial<PendingChanges> {
   return {
-    mcp: !sameList(before.mcpServers, after.mcpServers),
+    mcp: switched || !sameList(before.mcpServers, after.mcpServers),
     tools: !sameList(before.tools, after.tools) || before.memory !== after.memory,
-    reload: !sameList(before.skills, after.skills),
+    reload: switched || !sameList(before.skills, after.skills),
     agentModel:
       after.model !== null &&
       (switched ||

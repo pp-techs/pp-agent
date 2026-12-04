@@ -1,8 +1,14 @@
-import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import type { PluginSourcePreview, PluginSummary, SourcePlugin } from "@workspace/shared";
+import {
+  pluginRule,
+  type PluginScope,
+  type PluginSourcePreview,
+  type PluginSummary,
+  type SourcePlugin,
+} from "@workspace/shared";
 import { unzipSync } from "fflate";
 import { stringify } from "yaml";
 import { t } from "./i18n.ts";
@@ -54,6 +60,8 @@ interface Installed {
   description: string;
   version?: string;
   source: string;
+  /** Missing = everywhere. */
+  scope?: PluginScope;
   skills: string[];
   /** The mcp.json entries the plugin uses that a plugin added, with the address each had then. */
   servers: { name: string; url: string }[];
@@ -73,6 +81,17 @@ function json(files: Files, path: string): JsonObject | null {
   } catch {
     throw new Error(t("plugins.invalidFile", { file: path }));
   }
+}
+
+const EVERYWHERE: PluginScope = { everywhere: true, agents: [], workspaces: [] };
+
+function cleanScope(scope: PluginScope | undefined): PluginScope {
+  if (!scope || scope.everywhere) return EVERYWHERE;
+  return {
+    everywhere: false,
+    agents: [...new Set(scope.agents)],
+    workspaces: [...new Set(scope.workspaces)],
+  };
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -340,10 +359,35 @@ export class PluginLibrary {
         description: plugin.description,
         ...(plugin.version ? { version: plugin.version } : {}),
         source: plugin.source,
+        scope: cleanScope(plugin.scope),
         skills: plugin.skills,
         servers: plugin.servers.map((server) => server.name),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * What plugins allow one conversation; see `pluginRule`. Read from disk each time, because
+   * sessions filter their skills and connections synchronously. The choice lives here and never in
+   * the workspace folder, so a downloaded folder cannot turn a plugin on.
+   */
+  access(agentId: string, workspaceId: string) {
+    const plugins = Object.values(this.readSync()).map((plugin) => ({
+      scope: cleanScope(plugin.scope),
+      skills: plugin.skills,
+      servers: plugin.servers.map((server) => server.name),
+    }));
+    return {
+      skill: (name: string) => pluginRule(plugins, "skills", name, agentId, workspaceId),
+      server: (name: string) => pluginRule(plugins, "servers", name, agentId, workspaceId),
+    };
+  }
+
+  async setScope(name: string, scope: PluginScope): Promise<void> {
+    const registry = await this.read();
+    const plugin = Object.hasOwn(registry, name) ? registry[name] : undefined;
+    if (!plugin) throw new Error(t("plugins.notFound", { name }));
+    await this.write({ ...registry, [name]: { ...plugin, scope: cleanScope(scope) } });
   }
 
   async preview(source: string): Promise<PluginSourcePreview> {
@@ -372,7 +416,12 @@ export class PluginLibrary {
    * Installs one plugin. A skill or server the person already has is kept as it is and not
    * counted as the plugin's, so removing the plugin leaves it.
    */
-  async install(source: string, name: string, disabled: readonly string[]): Promise<void> {
+  async install(
+    source: string,
+    name: string,
+    disabled: readonly string[],
+    scope?: PluginScope,
+  ): Promise<void> {
     const parsed = parseSkillSource(source);
     const download =
       this.previewed?.source === source
@@ -396,6 +445,7 @@ export class PluginLibrary {
       description: plugin.description,
       ...(plugin.version ? { version: plugin.version } : {}),
       source,
+      scope: cleanScope(scope),
       skills: [],
       servers: [],
     };
@@ -471,10 +521,12 @@ export class PluginLibrary {
   }
 
   private async read(): Promise<Record<string, Installed>> {
+    return this.readSync();
+  }
+
+  private readSync(): Record<string, Installed> {
     try {
-      const parsed: unknown = JSON.parse(
-        await readFile(join(this.agentDir, "plugins.json"), "utf8"),
-      );
+      const parsed: unknown = JSON.parse(readFileSync(join(this.agentDir, "plugins.json"), "utf8"));
       return (asObject(asObject(parsed)?.plugins) ?? {}) as Record<string, Installed>;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};

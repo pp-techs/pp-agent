@@ -34,6 +34,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { OptionGroup, SubOptions, SwitchRow } from "@/components/settings/option-group";
+import { usePluginToggles } from "@/components/settings/plugin-toggles";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import {
   agentToolOptionsQuery,
@@ -337,6 +338,11 @@ function AgentForm({
   const [touched, setTouched] = React.useState(false);
   const { t, i18n } = useTranslation(["agents", "common"]);
   const save = useSaveAgent(bridge);
+  const pluginToggles = usePluginToggles(bridge, "agents", agent?.id);
+  const fromPlugins = {
+    skills: new Set(pluginToggles.plugins.flatMap((plugin) => plugin.skills)),
+    servers: new Set(pluginToggles.plugins.flatMap((plugin) => plugin.servers)),
+  };
   const toolOptions = useQuery(agentToolOptionsQuery(bridge));
   const mcp = useQuery(mcpQuery(bridge));
   const globalSkills = useQuery(skillsQuery(bridge));
@@ -389,6 +395,7 @@ function AgentForm({
       },
       {
         onSuccess: (saved) => {
+          pluginToggles.apply(saved.id);
           toast.success(t("agentEditor.saved", { name: saved.name }));
           onDone();
         },
@@ -501,12 +508,14 @@ function AgentForm({
           description={t("agentEditor.mcp.description")}
           allLabel={t("agentEditor.mcp.allLabel")}
           allDescription={t("agentEditor.mcp.allDescription")}
-          options={(mcp.data?.servers ?? []).map((server) => ({
-            name: server.settings.name,
-            label: server.settings.name,
-            description: server.settings.description,
-            hint: server.settings.enabled ? undefined : t("agentEditor.mcp.off"),
-          }))}
+          options={(mcp.data?.servers ?? [])
+            .filter((server) => !fromPlugins.servers.has(server.settings.name))
+            .map((server) => ({
+              name: server.settings.name,
+              label: server.settings.name,
+              description: server.settings.description,
+              hint: server.settings.enabled ? undefined : t("agentEditor.mcp.off"),
+            }))}
           loading={mcp.isPending}
           error={mcp.error?.message ?? null}
           emptyText={t("agentEditor.mcp.empty")}
@@ -519,18 +528,21 @@ function AgentForm({
           description={t("agentEditor.skills.description")}
           allLabel={t("agentEditor.skills.allLabel")}
           allDescription={t("agentEditor.skills.allDescription")}
-          options={(skillList.data ?? []).map((skill) => ({
-            name: skill.name,
-            label: skill.name,
-            description: skill.description,
-            hint: skill.enabled ? undefined : t("agentEditor.skills.off"),
-          }))}
+          options={(skillList.data ?? [])
+            .filter((skill) => !fromPlugins.skills.has(skill.name))
+            .map((skill) => ({
+              name: skill.name,
+              label: skill.name,
+              description: skill.description,
+              hint: skill.enabled ? undefined : t("agentEditor.skills.off"),
+            }))}
           loading={skillList.isPending}
           error={skillList.error?.message ?? null}
           emptyText={t("agentEditor.skills.empty")}
           selected={skills}
           onChange={setSkills}
         />
+        {pluginToggles.group}
         <OptionGroup legend={t("agentEditor.memory.legend")}>
           <SwitchRow
             id="agent-memory"

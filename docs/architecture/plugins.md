@@ -20,6 +20,10 @@ A skill is installed as `<plugin>-<skill>` (unchanged when it already starts wit
 
 A plugin whose name another repository already took is installed as `<name>-<owner>`. A connection two plugins list is added once and removed with the last of them.
 
+## Where a plugin is used
+
+`plugins.json` records a `scope` per plugin: `everywhere` (also when missing), or lists of agent ids and workspace ids. A conversation gets a plugin that is in its agent's or its workspace's list (`pluginRule` in `@workspace/shared`). For the plugin's skills and connections this replaces the agent's `skills` and `mcpServers` lists; the agent's tool permissions still apply. The choice is stored in the app's data, never in the workspace folder.
+
 The plugin's files are kept in `<agentDir>/plugins/<name>/`, and `<agentDir>/plugins.json` records what each plugin added. A skill whose name is taken, or a server whose address is already configured, is left as it is and not recorded, so removing the plugin keeps it.
 
 Commands: `list_plugins`, `preview_plugin_source`, `install_plugin`, `remove_plugin`. All but the list are refused from a paired device.

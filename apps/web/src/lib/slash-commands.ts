@@ -1,11 +1,16 @@
 import * as React from "react";
-import { DEFAULT_AGENT_ID, type DesktopBridge } from "@workspace/shared";
+import {
+  DEFAULT_AGENT_ID,
+  DEFAULT_WORKSPACE_ID,
+  pluginRule,
+  type DesktopBridge,
+} from "@workspace/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
-import { skillsQuery, workspaceSkillsQuery } from "@/lib/extension-queries";
+import { pluginsQuery, skillsQuery, workspaceSkillsQuery } from "@/lib/extension-queries";
 import { confirmLeaveTemporary } from "@/lib/confirm-leave-temporary";
 import {
   agentsQuery,
@@ -81,6 +86,8 @@ export function useSlashItems(bridge: DesktopBridge): {
   const skills = useQuery(skillsQuery(bridge));
   const workspaceSkills = useQuery(workspaceSkillsQuery(bridge, workspaceDir));
   const agents = useQuery(agentsQuery(bridge));
+  const workspaceId = useChatStore((state) => state.workspace?.id ?? DEFAULT_WORKSPACE_ID);
+  const plugins = useQuery(pluginsQuery(bridge));
   // `mutate` and `mutateAsync` keep their identity across renders, so the list is only rebuilt
   // when what it shows changes.
   const { mutate: newChat } = useNewChat(bridge);
@@ -186,14 +193,19 @@ export function useSlashItems(bridge: DesktopBridge): {
     // Installed and the workspace's own skills both follow the agent's skill list. The agent
     // reports only workspace skills that load, never one named like an installed skill.
     return [...(workspaceSkills.data ?? []), ...(skills.data ?? [])]
-      .filter((skill) => skill.enabled && (allowed === null || allowed.includes(skill.name)))
+      .filter(
+        (skill) =>
+          skill.enabled &&
+          (pluginRule(plugins.data ?? [], "skills", skill.name, agentId, workspaceId) ??
+            (allowed === null || allowed.includes(skill.name))),
+      )
       .map((skill) => ({
         kind: "skill",
         name: skill.name,
         label: skill.name,
         description: skill.description,
       }));
-  }, [skills.data, workspaceSkills.data, agents.data, agentId]);
+  }, [skills.data, workspaceSkills.data, agents.data, agentId, plugins.data, workspaceId]);
 
   return { commands, skills: available };
 }
