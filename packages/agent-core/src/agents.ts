@@ -352,7 +352,7 @@ const TOOL_TEXT: Record<string, { label: string; description: string }> = {
   },
 };
 
-/** App tools an agent can be limited to, and whether Settings › Tools turns them off anyway. */
+/** App tools an agent can be limited to, and whether Settings › Advanced › Tools turns them off anyway. */
 export function agentToolOptions(settings: AppSettings): AgentToolOption[] {
   return AGENT_TOOLS.map((name) => ({
     name,

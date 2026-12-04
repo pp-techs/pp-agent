@@ -1,5 +1,10 @@
 {
   "modal": {
+    "extensionTabs": {
+      "connectors": "Kết nối",
+      "skills": "Skill",
+      "packs": "Gói"
+    },
     "title": "Cài đặt",
     "description": "Các mô hình, Agent, công cụ, kỹ năng và kết nối mà PP Agent sử dụng.",
     "sidebarLabel": "Các mục Cài đặt",
@@ -10,13 +15,10 @@
       "models": "Mô hình",
       "agents": "Agent",
       "workspaces": "Không gian làm việc",
-      "connectors": "Kết nối",
-      "tools": "Công cụ",
-      "skills": "Kỹ năng",
+      "plugins": "Plugin",
       "memory": "Bộ nhớ",
       "channels": "Kênh chat",
       "remote": "Truy cập từ xa",
-      "background": "Chạy nền",
       "computer": "Máy tính này",
       "advanced": "Nâng cao"
     },
@@ -24,7 +26,6 @@
   },
   "general": {
     "title": "Chung",
-    "description": "Ngôn ngữ, không gian làm việc, giao diện và mô hình mặc định của bạn.",
     "language": {
       "title": "Ngôn ngữ",
       "description": "Ngôn ngữ được dùng trong toàn bộ ứng dụng.",
@@ -51,7 +52,7 @@
       "firstAvailable": "Mô hình khả dụng đầu tiên",
       "notAvailable": "{{modelId}} (không khả dụng)",
       "needsKey": "{{name}} (cần khóa)",
-      "emptyHint": "Hãy kết nối một nhà cung cấp trong mục Mô hình để chọn mô hình mặc định.",
+      "emptyHint": "Kết nối một nhà cung cấp ở tab Nhà cung cấp để chọn mô hình mặc định.",
       "hint": "Dùng cho các cuộc trò chuyện mới. Bạn có thể đổi mô hình trong bất kỳ cuộc trò chuyện nào ở bên dưới ô nhập tin nhắn."
     },
     "desktop": {
@@ -63,7 +64,7 @@
       },
       "tray": {
         "label": "Biểu tượng khay hệ thống",
-        "description": "Giữ một biểu tượng trên thanh menu hoặc khay hệ thống. Đóng cửa sổ sẽ chỉ ẩn nó và ứng dụng vẫn chạy. Để tác nhân vẫn làm việc khi đã đóng hẳn ứng dụng, hãy dùng Cài đặt › Chạy nền."
+        "description": "Giữ một biểu tượng trên thanh menu hoặc khay hệ thống. Đóng cửa sổ sẽ chỉ ẩn nó và ứng dụng vẫn chạy. Để tác nhân vẫn làm việc khi đã đóng hẳn ứng dụng, hãy dùng Cài đặt › Nâng cao › Chạy nền."
       },
       "shortcut": {
         "label": "Phím tắt toàn cục",
@@ -73,9 +74,18 @@
         "hint": "Phím bổ trợ và một phím, ví dụ CommandOrControl+Shift+Space.",
         "invalid": "Phím tắt không hợp lệ. Dùng phím bổ trợ và một phím, ví dụ CommandOrControl+Shift+Space."
       }
+    },
+    "tabs": {
+      "appearance": "Giao diện",
+      "appearanceDescription": "Ngôn ngữ và màu sắc của ứng dụng.",
+      "app": "Ứng dụng",
+      "appDescription": "Nơi lưu tệp của bạn và cách ứng dụng chạy trên máy này."
     }
   },
   "advanced": {
+    "tools": {
+      "title": "Công cụ"
+    },
     "title": "Nâng cao",
     "description": "Cập nhật, thiết lập của máy này thành một tệp, và nhật ký để gửi khi có sự cố.",
     "updates": {
@@ -107,6 +117,11 @@
       "confirmTitle": "Khởi động lại agent?",
       "confirmDescription": "Agent sẽ dừng rồi chạy lại. Cuộc trò chuyện đang trả lời sẽ dừng, tác vụ định kỳ và bot tạm ngưng vài giây.",
       "restarted": "Đã khởi động lại agent."
+    },
+    "tabs": {
+      "background": "Chạy nền",
+      "tools": "Công cụ",
+      "system": "Hệ thống"
     }
   },
   "voice": {
@@ -363,11 +378,11 @@
     "loadError": "Không tải được trang này",
     "needsBackground": {
       "title": "Tác nhân phải đang chạy mới trả lời được",
-      "description": "Các kênh trả lời khi PP Agent đang mở. Muốn tiếp tục trả lời khi đã đóng ứng dụng, hãy bật Cài đặt › Chạy nền."
+      "description": "Các kênh trả lời khi PP Agent đang mở. Muốn tiếp tục trả lời khi đã đóng ứng dụng, hãy bật Cài đặt › Nâng cao › Chạy nền."
     },
     "approval": {
       "title": "Việc cần duyệt được hỏi trong cuộc trò chuyện",
-      "description": "Khi một kênh bật, mọi việc tác nhân làm mà cần bạn duyệt sẽ được hỏi ngay trong cuộc trò chuyện đó (Telegram có nút bấm; Zalo yêu cầu bạn trả lời bằng một số). Các công cụ đặt là “Luôn hỏi” trong Cài đặt › Công cụ có thể được duyệt ở đó. Chỉ người đã ghép nối mới trả lời hoặc ra lệnh cho bot được."
+      "description": "Khi một kênh bật, mọi việc tác nhân làm mà cần bạn duyệt sẽ được hỏi ngay trong cuộc trò chuyện đó (Telegram có nút bấm; Zalo yêu cầu bạn trả lời bằng một số). Các công cụ đặt là “Luôn hỏi” trong Cài đặt › Nâng cao › Công cụ có thể được duyệt ở đó. Chỉ người đã ghép nối mới trả lời hoặc ra lệnh cho bot được."
     },
     "telegram": {
       "title": "Telegram",
@@ -636,7 +651,7 @@
     "risk": "Agent có thể làm trong một ứng dụng bất cứ điều gì bạn làm được ở đó. Nội dung agent đọc trong ứng dụng (một email, một tin nhắn) có thể tìm cách đánh lừa nó, nên hãy giữ chế độ “hỏi trước khi thao tác” trừ khi bạn tin tưởng tác vụ. Agent không bao giờ được dùng chính PP Agent, các terminal hay trình soạn code có terminal, Task Manager, hay phần cài đặt mật khẩu và quyền riêng tư. Cho phép Finder hoặc File Explorer gần như là cho phép agent chạy chương trình, vì mở một script ở đó sẽ chạy nó.",
     "enable": {
       "title": "Cho phép agent dùng ứng dụng",
-      "description": "Việc xem cửa sổ chạy luôn. Bấm, gõ chữ và mở ứng dụng sẽ hỏi bạn trước, trừ khi bạn đặt công cụ điều khiển máy tính chạy không cần hỏi trong Cài đặt › Công cụ."
+      "description": "Việc xem cửa sổ chạy luôn. Bấm, gõ chữ và mở ứng dụng sẽ hỏi bạn trước, trừ khi bạn đặt công cụ điều khiển máy tính chạy không cần hỏi trong Cài đặt › Nâng cao › Công cụ."
     },
     "status": {
       "title": "Quyền truy cập",

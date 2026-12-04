@@ -10,9 +10,12 @@ import { toast } from "sonner";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { isWebApp } from "@/lib/bridge";
 
+import { BackgroundSection } from "@/components/settings/background-section";
 import { ConfigBundleGroup } from "@/components/settings/config-bundle-group";
 import { DiagnosticsGroup } from "@/components/settings/diagnostics-group";
 import { SectionHeading } from "@/components/settings/section-heading";
+import { TabbedSection } from "@/components/settings/tabbed-section";
+import { ToolsSection } from "@/components/settings/tools-section";
 import { describeUpdate, updateAction } from "@/components/update-actions";
 import { useUpdateStore } from "@/stores/update-store";
 
@@ -78,16 +81,56 @@ function AgentField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-/** Settings › Advanced: updates, the setup bundle and the log, away from the everyday pages. */
-export function AdvancedSection({ bridge }: { bridge: DesktopBridge }) {
+type AdvancedTab = "background" | "tools" | "system";
+/**
+ * Settings › Advanced: the app itself, running in the background, and the tools (updates, the setup
+ * bundle, the log), away from the everyday pages. A phone gets no system tab: it belongs to the
+ * computer.
+ */
+export function AdvancedSection({
+  bridge,
+  initialTab,
+}: {
+  bridge: DesktopBridge;
+  initialTab?: string;
+}) {
   const { t } = useTranslation("settings");
   return (
-    <div className="flex flex-col gap-6">
-      <SectionHeading title={t("advanced.title")} description={t("advanced.description")} />
-      <UpdatesField bridge={bridge} />
-      <AgentField bridge={bridge} />
-      <ConfigBundleGroup bridge={bridge} />
-      <DiagnosticsGroup bridge={bridge} />
-    </div>
+    <TabbedSection<AdvancedTab>
+      initialTab={initialTab}
+      id="advanced"
+      tabs={[
+        ...(isWebApp
+          ? []
+          : [
+              {
+                value: "system" as const,
+                label: t("advanced.tabs.system"),
+                content: (
+                  <div className="flex flex-col gap-6">
+                    <SectionHeading
+                      title={t("advanced.tabs.system")}
+                      description={t("advanced.description")}
+                    />
+                    <UpdatesField bridge={bridge} />
+                    <AgentField bridge={bridge} />
+                    <ConfigBundleGroup bridge={bridge} />
+                    <DiagnosticsGroup bridge={bridge} />
+                  </div>
+                ),
+              },
+            ]),
+        {
+          value: "background",
+          label: t("advanced.tabs.background"),
+          content: <BackgroundSection bridge={bridge} />,
+        },
+        {
+          value: "tools",
+          label: t("advanced.tabs.tools"),
+          content: <ToolsSection bridge={bridge} />,
+        },
+      ]}
+    />
   );
 }

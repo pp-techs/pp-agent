@@ -37,7 +37,7 @@ Chỉ tài khoản đã ghép nối mới nhận được trả lời. Khi PP Ag
 
 ## Giữ kết nối hoạt động
 
-Bật **Cài đặt › Chạy nền** để PP Agent tiếp tục trả lời khi bạn đóng cửa sổ. Nếu tắt, ứng dụng phải đang mở.
+Bật **Cài đặt › Nâng cao › Chạy nền** để PP Agent tiếp tục trả lời khi bạn đóng cửa sổ. Nếu tắt, ứng dụng phải đang mở.
 
 Liên quan: [Việc định kỳ](/vi/docs/scheduled-tasks/),
 [An toàn và riêng tư](/vi/docs/security-and-privacy/).

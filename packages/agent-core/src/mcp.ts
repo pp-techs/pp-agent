@@ -18,6 +18,7 @@ import {
 import type { AuthPrompts } from "./auth-prompts.ts";
 import { t } from "./i18n.ts";
 import { emit } from "./ipc.ts";
+import { signInUrl } from "./mcp-auth.ts";
 
 /** A JSON object as read from mcp.json; keys this app does not edit are kept as they are. */
 type JsonObject = Record<string, unknown>;
@@ -531,7 +532,7 @@ export class McpCommands {
             type: "auth_info",
             flowTitle: run.flowTitle,
             message: url ? message.replace(url, "").trim() : message,
-            ...(url ? { url } : {}),
+            ...(url ? { url: signInUrl(url) } : {}),
           });
         }
       },

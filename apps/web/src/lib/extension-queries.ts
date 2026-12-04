@@ -17,6 +17,7 @@ import type {
   VoiceModelPreset,
   VoiceSettings,
   ZaloStatus,
+  PluginScope,
 } from "@workspace/shared";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -159,7 +160,7 @@ function withAccount<A extends { id: string }>(list: A[] | undefined, account: A
     : [...rest, account];
 }
 
-/** Mutations of Settings › Background; each stores the status it returns. */
+/** Mutations of Settings › Advanced › Background; each stores the status it returns. */
 export function useBackgroundCommands(bridge: DesktopBridge) {
   const queryClient = useQueryClient();
   const setInstalled = useMutation({
@@ -460,6 +461,62 @@ export function useImportSkillSource(bridge: DesktopBridge) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Plugins
+// ---------------------------------------------------------------------------------------------
+
+export function pluginsQuery(bridge: DesktopBridge) {
+  return queryOptions({
+    queryKey: ["plugins"],
+    queryFn: () => bridge.agent.command({ type: "list_plugins" }),
+  });
+}
+
+export function usePreviewPluginSource(bridge: DesktopBridge) {
+  return useMutation({
+    mutationFn: (source: string) => bridge.agent.command({ type: "preview_plugin_source", source }),
+  });
+}
+
+/** Installing and removing change the plugin list, the skills and the MCP servers. */
+function useInvalidatePlugins() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      [["plugins"], queryKeys.skills, ["skill"], queryKeys.mcp, queryKeys.mcpJson].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+}
+
+export function useInstallPlugin(bridge: DesktopBridge) {
+  const invalidate = useInvalidatePlugins();
+  return useMutation({
+    mutationFn: (input: { source: string; name: string; scope: PluginScope }) =>
+      bridge.agent.command({ type: "install_plugin", ...input }),
+    onSettled: invalidate,
+  });
+}
+
+export function useSetPluginScope(bridge: DesktopBridge) {
+  const invalidate = useInvalidatePlugins();
+  return useMutation({
+    mutationFn: (input: { name: string; scope: PluginScope }) =>
+      bridge.agent.command({ type: "set_plugin_scope", ...input }),
+    onError: showError,
+    onSettled: invalidate,
+  });
+}
+
+export function useRemovePlugin(bridge: DesktopBridge) {
+  const invalidate = useInvalidatePlugins();
+  return useMutation({
+    mutationFn: (name: string) => bridge.agent.command({ type: "remove_plugin", name }),
+    onError: showError,
+    onSettled: invalidate,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
 // MCP servers
 // ---------------------------------------------------------------------------------------------
 
@@ -532,7 +589,7 @@ export function useSaveMcpJson(bridge: DesktopBridge) {
 // Agents
 // ---------------------------------------------------------------------------------------------
 
-/** App tools an agent can be limited to, with whether Settings › Tools turned them off. */
+/** App tools an agent can be limited to, with whether Settings › Advanced › Tools turned them off. */
 export const agentToolOptionsQuery = (bridge: DesktopBridge) =>
   queryOptions({
     queryKey: queryKeys.agentToolOptions,

@@ -22,7 +22,7 @@ in reports/weekly/. Do not change the source file.
 
 ## Run with the window closed
 
-Turn on **Settings › Background** so PP Agent keeps working after you close the app. Without it, scheduled tasks only run while the app is open.
+Turn on **Settings › Advanced › Background** so PP Agent keeps working after you close the app. Without it, scheduled tasks only run while the app is open.
 
 ## Tasks that need approval
 

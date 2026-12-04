@@ -18,9 +18,10 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeftIcon, FileIcon, FolderOpenIcon, TriangleAlertIcon } from "lucide-react";
+import { FileIcon, FolderOpenIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { SubPageHeader } from "@/components/settings/editor-shell";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import { skillQuery, useSaveSkill } from "@/lib/extension-queries";
 
@@ -224,17 +225,12 @@ export function SkillEditor({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label={t("skillEditor.back")} onClick={onDone}>
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {name ? t("skillEditor.editTitle", { name }) : t("skills.newSkill")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("skillEditor.intro")}</p>
-        </div>
-      </header>
+      <SubPageHeader
+        title={name ? t("skillEditor.editTitle", { name }) : t("skills.newSkill")}
+        subtitle={t("skillEditor.intro")}
+        backLabel={t("skillEditor.back")}
+        onBack={onDone}
+      />
       {name === undefined ? (
         <SkillForm bridge={bridge} onDone={onDone} />
       ) : detail.isPending ? (

@@ -110,5 +110,6 @@ minimumReleaseAgeExclude:
   - vitest
   - "@vitest/*"
 patchedDependencies:
+  "@earendil-works/pi-ai@1.7.0": patches/@earendil-works__pi-ai@1.7.0.patch
   "@earendil-works/pi-coding-agent@1.7.0": patches/@earendil-works__pi-coding-agent@1.7.0.patch
   "@shadcn/react@0.3.1": patches/@shadcn__react@0.3.1.patch

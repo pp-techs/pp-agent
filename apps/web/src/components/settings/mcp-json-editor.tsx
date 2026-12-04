@@ -7,9 +7,10 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeftIcon, TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { SubPageHeader } from "@/components/settings/editor-shell";
 import { useSettingsSubPage } from "@/components/settings/settings-subpage";
 import { mcpJsonQuery, useSaveMcpJson } from "@/lib/extension-queries";
 
@@ -92,15 +93,12 @@ export function McpJsonEditor({ bridge, onDone }: { bridge: DesktopBridge; onDon
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label={t("mcp.backToServers")} onClick={onDone}>
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">{t("mcp.editJson")}</h2>
-          <p className="text-sm text-muted-foreground">{t("mcpJson.intro")}</p>
-        </div>
-      </header>
+      <SubPageHeader
+        title={t("mcp.editJson")}
+        subtitle={t("mcpJson.intro")}
+        backLabel={t("mcp.backToServers")}
+        onBack={onDone}
+      />
       {json.isPending ? (
         <Spinner />
       ) : json.isError ? (

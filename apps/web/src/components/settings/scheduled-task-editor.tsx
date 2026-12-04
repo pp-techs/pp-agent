@@ -37,10 +37,11 @@ import {
   CollapsibleTrigger,
 } from "@workspace/ui/components/collapsible";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { SubPageHeader } from "@/components/settings/editor-shell";
 import { DateTimePicker } from "@/components/settings/datetime-picker";
 import { TimeField } from "@/components/settings/time-field";
 import { OptionGroup, SwitchRow } from "@/components/settings/option-group";
@@ -739,26 +740,18 @@ export function ScheduledTaskEditor({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex items-start gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("scheduledTasks.editor.backToTasks")}
-          onClick={onDone}
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-heading text-base font-medium">
-            {id === undefined
-              ? t("scheduledTasks.editor.newTitle")
-              : task
-                ? t("scheduledTasks.editor.editNamed", { name: task.name })
-                : t("scheduledTasks.editor.editTitle")}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t("scheduledTasks.editor.subtitle")}</p>
-        </div>
-      </header>
+      <SubPageHeader
+        title={
+          id === undefined
+            ? t("scheduledTasks.editor.newTitle")
+            : task
+              ? t("scheduledTasks.editor.editNamed", { name: task.name })
+              : t("scheduledTasks.editor.editTitle")
+        }
+        subtitle={t("scheduledTasks.editor.subtitle")}
+        backLabel={t("scheduledTasks.editor.backToTasks")}
+        onBack={onDone}
+      />
       {tasks.isPending ? (
         <Spinner />
       ) : tasks.isError ? (

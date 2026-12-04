@@ -207,6 +207,8 @@ export interface HelperAgent {
   tools: string[];
   /** Skill names this agent may use (`undefined` = none; `null` = all enabled skills). */
   skills?: readonly string[] | null;
+  /** What plugins say about a skill for this agent; undefined leaves `skills` to decide. */
+  skillRule?: (name: string) => boolean | undefined;
 }
 
 export interface DelegateToolOptions {
@@ -250,6 +252,7 @@ interface HelperSpec {
   tools: string[];
   outputSchema: JsonSchema | null;
   skills: readonly string[] | null | undefined;
+  skillRule?: (name: string) => boolean | undefined;
   thinking: HelperThinking;
 }
 
@@ -287,7 +290,8 @@ async function runHelper(
             skills: base.skills.filter(
               (skill) =>
                 !disabledSkills.has(skill.name) &&
-                (allowedSkillSet === null || allowedSkillSet.has(skill.name)),
+                (spec.skillRule?.(skill.name) ??
+                  (allowedSkillSet === null || allowedSkillSet.has(skill.name))),
             ),
           }),
         }
@@ -569,6 +573,7 @@ export function createDelegateTool(options: DelegateToolOptions) {
             : options.allowedTools(),
           outputSchema,
           skills: agent?.skills,
+          skillRule: agent?.skillRule,
           thinking: item.thinking ?? "off",
         };
       });

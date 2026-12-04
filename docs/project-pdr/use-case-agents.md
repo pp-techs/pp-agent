@@ -4,12 +4,12 @@
 
 ## Agent fields
 
-Name, emoji icon, description, instructions (rules), tools subset, MCP servers subset, skills subset, own model, starter prompts. Agents export and import as `.json` files (`ppAgentExport: 1`). The working folder belongs to the workspace, not the agent. See limits in `business-rules.md`.
+Name, emoji icon, description, instructions (rules), tools subset, connections (MCP servers) subset, skills subset, plugins, own model, starter prompts. The editor groups them in tabs (General, Instructions, Abilities, with tools under Advanced) and saves them together with one Save button. Agents export and import as `.json` files (`ppAgentExport: 1`). The working folder belongs to the workspace, not the agent. See limits in `business-rules.md`.
 
 ## Build
 
 - New, Edit, Duplicate (saved as "<name> copy"), Export, Delete (hidden for the default agent), Import.
-- Each subset is either "All" (`null`) or a checklist. Tools that Settings › Tools turns off are flagged "Off in Settings › Tools".
+- Each subset is either "All" (`null`) or a checklist. Tools that Settings › Advanced › Tools turns off are flagged "Off in Settings › Advanced › Tools".
 - Import sanitizes the file, assigns a new id, and makes the name unique with " (2)", " (3)" …. Tool, server, and skill names that do not exist yet are kept.
 
 ## Use

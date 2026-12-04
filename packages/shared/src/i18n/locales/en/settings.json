@@ -1,5 +1,10 @@
 {
   "modal": {
+    "extensionTabs": {
+      "connectors": "Connectors",
+      "skills": "Skills",
+      "packs": "Packs"
+    },
     "title": "Settings",
     "description": "Models, agents, tools, skills, and connections used by PP Agent.",
     "sidebarLabel": "Settings sections",
@@ -10,13 +15,10 @@
       "models": "Models",
       "agents": "Agents",
       "workspaces": "Workspaces",
-      "connectors": "Connectors",
-      "tools": "Tools",
-      "skills": "Skills",
+      "plugins": "Plugins",
       "memory": "Memory",
       "channels": "Channels",
       "remote": "Remote access",
-      "background": "Background",
       "computer": "This computer",
       "advanced": "Advanced"
     },
@@ -24,7 +26,6 @@
   },
   "general": {
     "title": "General",
-    "description": "Your language, workspace, appearance, and default model.",
     "language": {
       "title": "Language",
       "description": "The language used across the app.",
@@ -51,7 +52,7 @@
       "firstAvailable": "First available model",
       "notAvailable": "{{modelId}} (not available)",
       "needsKey": "{{name}} (needs key)",
-      "emptyHint": "Connect a provider in Models to choose a default.",
+      "emptyHint": "Connect a provider in the Providers tab to choose a default.",
       "hint": "Used for new chats. You can switch models in any chat from below the message box."
     },
     "desktop": {
@@ -63,7 +64,7 @@
       },
       "tray": {
         "label": "Tray icon",
-        "description": "Keep an icon in the menu bar or system tray. Closing the window then hides it and the app keeps running. To keep working with the app fully closed, use Settings › Background."
+        "description": "Keep an icon in the menu bar or system tray. Closing the window then hides it and the app keeps running. To keep working with the app fully closed, use Settings › Advanced › Background."
       },
       "shortcut": {
         "label": "Global shortcut",
@@ -73,9 +74,18 @@
         "hint": "Modifiers and one key, for example CommandOrControl+Shift+Space.",
         "invalid": "Not a valid shortcut. Use modifiers and one key, for example CommandOrControl+Shift+Space."
       }
+    },
+    "tabs": {
+      "appearance": "Appearance",
+      "appearanceDescription": "The app's language and colours.",
+      "app": "App",
+      "appDescription": "Where your files go, and how the app behaves on this computer."
     }
   },
   "advanced": {
+    "tools": {
+      "title": "Tools"
+    },
     "title": "Advanced",
     "description": "Updates, the setup of this computer as one file, and the log to send when something goes wrong.",
     "updates": {
@@ -107,6 +117,11 @@
       "confirmTitle": "Restart the agent?",
       "confirmDescription": "The agent stops and starts again. Conversations answering now stop, and scheduled tasks and bots pause for a few seconds.",
       "restarted": "The agent restarted."
+    },
+    "tabs": {
+      "background": "Background",
+      "tools": "Tools",
+      "system": "System"
     }
   },
   "voice": {
@@ -369,11 +384,11 @@
     "loadError": "Couldn't load this page",
     "needsBackground": {
       "title": "The agent has to be running to answer",
-      "description": "Channels answer while PP Agent is open. To keep answering with the app closed, turn on Settings › Background."
+      "description": "Channels answer while PP Agent is open. To keep answering with the app closed, turn on Settings › Advanced › Background."
     },
     "approval": {
       "title": "Approvals happen in the chat",
-      "description": "While a channel is on, anything the agent does that needs your approval is asked in that chat (Telegram has buttons; Zalo asks you to reply with a number). Tools set to “Always ask” in Settings › Tools can be approved there. Only the paired person can answer or give orders to the bot."
+      "description": "While a channel is on, anything the agent does that needs your approval is asked in that chat (Telegram has buttons; Zalo asks you to reply with a number). Tools set to “Always ask” in Settings › Advanced › Tools can be approved there. Only the paired person can answer or give orders to the bot."
     },
     "telegram": {
       "title": "Telegram",
@@ -653,7 +668,7 @@
     "risk": "The agent can do in an app whatever you could do there. Text it reads in an app (an email, a chat) could try to trick it, so keep “acting asks first” unless you trust the task. The agent can never use PP Agent itself, terminals or code editors with a terminal, Task Manager, or password and privacy settings. Allowing Finder or File Explorer is close to allowing it to run programs, since opening a script there runs it.",
     "enable": {
       "title": "Let the agent use apps",
-      "description": "Looking at a window runs on its own. Clicking, typing and opening apps ask you first, unless you set the computer tool to run without asking in Settings › Tools."
+      "description": "Looking at a window runs on its own. Clicking, typing and opening apps ask you first, unless you set the computer tool to run without asking in Settings › Advanced › Tools."
     },
     "status": {
       "title": "Access",

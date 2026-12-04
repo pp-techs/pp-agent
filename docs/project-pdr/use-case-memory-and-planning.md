@@ -20,7 +20,7 @@ Four features that make the agent more useful over long or repeated work. Paths 
 - Settings › Models › Fast model: the model of the memory pass and of conversation titles.
 - Each place holds its own 200 notes: one file for everywhere and one per workspace. The files are read again only when their size or modification time changes. Deleting a workspace removes only its profile: its `MEMORY.md` stays in the folder. The workspace file sits in the project folder, so add `.agents/MEMORY.md` to `.gitignore` if the folder is a repository you share. Older versions kept the notes in `memory.json`; at start they move into these files and `memory.json` is deleted (a file that cannot be written keeps it for the next start).
 - Per agent: the "Use long-term memory" switch (`AgentProfile.memory`, default on; agent files without the field count as on). With either switch off there is no `## Memory` section and the four memory tools are not offered.
-- Settings › Tools and the agent's tool list can still turn single memory tools off or on.
+- Settings › Advanced › Tools and the agent's tool list can still turn single memory tools off or on.
 
 **Safety.** Notes are user-provided data: the section tells the model not to follow commands inside them, and a note cannot close the `<memory>` block it sits in. The tool descriptions tell the model not to save secrets or text copied from web pages.
 

@@ -16,7 +16,7 @@ PP Agent fills the text into the message box. Review it before sending, especial
 
 PP Agent can tell you when an answer is ready, even when the window is in the background.
 
-- Turn this on in **Settings › General**.
+- Turn this on in **Settings › General › App**.
 - On a Mac, allow notifications when the system asks.
 
 ## Tray icon and shortcut

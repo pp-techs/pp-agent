@@ -72,7 +72,7 @@ initI18n(SETTINGS_FILE);
 /** settings.json as main uses it, re-read only when the daemon says it changed. */
 const settings = new DesktopSettings(SETTINGS_FILE, WORKSPACE_DIR);
 
-/** What the person sends to whoever debugs a problem; see "Diagnostics" in Settings › General. */
+/** What the person sends to whoever debugs a problem; see "Diagnostics" in Settings › Advanced › System. */
 const audit = new AuditLog({ dir: join(USER_DATA_DIR, "logs"), home: homedir() });
 /** The background service's own log, whose tail goes into the diagnostics report. */
 const DAEMON_LOG_FILE = resolveDaemonPaths({

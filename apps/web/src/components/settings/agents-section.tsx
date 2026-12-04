@@ -38,7 +38,12 @@ import { toast } from "sonner";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { AgentEditor } from "@/components/settings/agent-editor";
 import { SectionHeading } from "@/components/settings/section-heading";
-import { useDeleteAgent, useImportAgent, useSaveAgent } from "@/lib/extension-queries";
+import {
+  pluginsQuery,
+  useDeleteAgent,
+  useImportAgent,
+  useSaveAgent,
+} from "@/lib/extension-queries";
 import { modelKey, modelLabeler } from "@/lib/models";
 import { agentsQuery, modelsQuery } from "@/lib/queries";
 
@@ -76,7 +81,26 @@ function AgentRow({
   onEdit: () => void;
 }) {
   const models = useQuery(modelsQuery(bridge));
+  const { t } = useTranslation(["agents", "common"]);
+  const plugins = useQuery(pluginsQuery(bridge));
   const label = modelLabeler(models.data ?? []);
+  // What the agent uses, so it can be told apart without opening it.
+  const ownPlugins = (plugins.data ?? []).filter(
+    (plugin) => !plugin.scope.everywhere && plugin.scope.agents.includes(agent.id),
+  ).length;
+  const summary = [
+    agent.skills === null
+      ? t("agentsSection.summary.skillsAll")
+      : t("agentsSection.summary.skills", { count: agent.skills.length }),
+    agent.mcpServers === null
+      ? t("agentsSection.summary.connectionsAll")
+      : t("agentsSection.summary.connections", { count: agent.mcpServers.length }),
+    ...(agent.tools === null
+      ? []
+      : [t("agentsSection.summary.toolsLimited", { count: agent.tools.length })]),
+    ...(ownPlugins > 0 ? [t("agentsSection.summary.plugins", { count: ownPlugins })] : []),
+    ...(agent.memory ? [] : [t("agentsSection.summary.memoryOff")]),
+  ].join(" · ");
   const save = useSaveAgent(bridge);
   const remove = useDeleteAgent(bridge);
   const [exporting, setExporting] = React.useState(false);
@@ -86,7 +110,6 @@ function AgentRow({
     ? models.data?.find((item) => modelKey(item) === modelKey(agentModel))
     : undefined;
   const busy = save.isPending || remove.isPending || exporting;
-  const { t } = useTranslation(["agents", "common"]);
 
   function onDuplicate() {
     const { id: _id, ...rest } = agent;
@@ -148,6 +171,7 @@ function AgentRow({
         {agent.description && (
           <ItemDescription className="line-clamp-2">{agent.description}</ItemDescription>
         )}
+        <span className="text-xs text-muted-foreground">{summary}</span>
       </ItemContent>
       <ItemActions>
         {busy && <Spinner />}

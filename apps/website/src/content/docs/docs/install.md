@@ -36,7 +36,7 @@ Windows SmartScreen or macOS may warn you the first time because not every build
 
 ## Updates
 
-PP Agent checks for a new version when it starts. You can also use **Settings › General › Updates**.
+PP Agent checks for a new version when it starts. You can also use **Settings › Advanced › System**.
 
 ## Uninstall
 

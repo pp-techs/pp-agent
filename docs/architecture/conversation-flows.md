@@ -128,7 +128,7 @@ A pending approval blocks the run, so `abort`, `new_chat`, `open_session` and `d
 
 ## Questions (`ask_user`)
 
-`ask_user` (`packages/agent-core/src/ask.ts`) lets the model ask one to five multiple-choice questions and wait. It is a read-tier tool: it passes the approval gate like `todo_write`, and Settings › Tools or the agent's tool list can still turn it off. The person picks options (one, or several when `multi`) or types their own answer ("Other", added by the app; the model may not offer an option called Other). The call is validated twice: Pi checks the schema (1–5 questions, 2–6 options each, text lengths) and `checkQuestions` checks unique ids and labels.
+`ask_user` (`packages/agent-core/src/ask.ts`) lets the model ask one to five multiple-choice questions and wait. It is a read-tier tool: it passes the approval gate like `todo_write`, and Settings › Advanced › Tools or the agent's tool list can still turn it off. The person picks options (one, or several when `multi`) or types their own answer ("Other", added by the app; the model may not offer an option called Other). The call is validated twice: Pi checks the schema (1–5 questions, 2–6 options each, text lengths) and `checkQuestions` checks unique ids and labels.
 
 How a question reaches the person is the session's `SessionScope.askUser`, like `approvalGate`:
 
@@ -171,7 +171,7 @@ The result the model reads is text: `User answered: Q3` for one question, otherw
 
 Every turn's system prompt has a `## Where you are` section (`sessionContextSection`): today's date and time zone (the date only, so the prompt stays the same all day; `current_datetime` has the time), the id of the running session, what kind of place it is (`SessionScope.surface`: the window, a chat, a scheduled run) and the person's own chat when one is paired.
 
-The `sessions` tool (`sessions-tool.ts`, read tier, off with Settings › Tools or the agent's tool list) has three actions:
+The `sessions` tool (`sessions-tool.ts`, read tier, off with Settings › Advanced › Tools or the agent's tool list) has three actions:
 
 | Action    | Result                                                                              |
 | --------- | ----------------------------------------------------------------------------------- |

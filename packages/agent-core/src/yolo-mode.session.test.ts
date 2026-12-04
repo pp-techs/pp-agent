@@ -1,6 +1,6 @@
 /**
  * Yolo mode inside a real host (scripted OpenAI-style model): the open conversation's own switch
- * skips the approval step for a tool that would otherwise ask, Settings › Tools forcing it on
+ * skips the approval step for a tool that would otherwise ask, Settings › Advanced › Tools forcing it on
  * everywhere locks the conversation's switch, and turning it off brings the ask back.
  */
 import { mkdtemp, rm } from "node:fs/promises";

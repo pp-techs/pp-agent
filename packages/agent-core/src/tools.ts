@@ -288,7 +288,7 @@ export function callRule(
   return { effective: rule.effective };
 }
 
-/** Whether the tool is shown in Settings › Tools. */
+/** Whether the tool is shown in Settings › Advanced › Tools. */
 export function isListedTool(name: string): boolean {
   return name !== FOREIGN_SHELL;
 }

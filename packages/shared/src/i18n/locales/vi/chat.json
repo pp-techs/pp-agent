@@ -45,7 +45,7 @@
     "yolo": {
       "on": "Chế độ yolo đang bật",
       "off": "Bật chế độ yolo",
-      "lockedBySettings": "Chế độ yolo đã bật cho mọi cuộc trò chuyện (Cài đặt › Công cụ)",
+      "lockedBySettings": "Chế độ yolo đã bật cho mọi cuộc trò chuyện (Cài đặt › Nâng cao › Công cụ)",
       "confirm": {
         "title": "Bật chế độ yolo cho cuộc trò chuyện này?",
         "description": "Mọi công cụ đã được cho phép sẽ chạy ngay trong cuộc trò chuyện này mà không hỏi trước, kể cả lệnh shell khi đã được cho phép, và Agent có thể mở, thao tác trong bất kỳ ứng dụng nào trên máy tính này mà không hỏi trước. Agent có thể thay đổi hoặc xóa tệp, chạy lệnh và gửi dữ liệu ra khỏi máy tính này. Tự tắt khi cuộc trò chuyện này đóng lại."

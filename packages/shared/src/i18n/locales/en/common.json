@@ -28,5 +28,11 @@
     "optional": "Optional",
     "required": "Required"
   },
-  "unknownError": "Something went wrong."
+  "unknownError": "Something went wrong.",
+  "list": {
+    "showMore": "Show {{count}} more",
+    "showLess": "Show less",
+    "search": "Search {{count}} items",
+    "noMatch": "Nothing matches."
+  }
 }

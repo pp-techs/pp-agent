@@ -26,7 +26,7 @@ export interface SearchOutcome {
   hits: SearchHit[];
 }
 
-export const SETTINGS_HINT = "Settings › Tools › Web search";
+export const SETTINGS_HINT = "Settings › Advanced › Tools › Web search";
 
 function describeFailure(error: unknown): string {
   if (error instanceof SearchProviderError) {

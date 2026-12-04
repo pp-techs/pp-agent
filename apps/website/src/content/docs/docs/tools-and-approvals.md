@@ -21,7 +21,7 @@ The simplest rule in PP Agent: **looking and reading are free; changes ask first
 
 ## Set permissions for each tool
 
-Open **Settings › Tools** (or an assistant’s settings). Each tool has four choices:
+Open **Settings › Advanced › Tools** (or an assistant’s settings). Each tool has four choices:
 
 | Choice          | What it means                                      |
 | --------------- | -------------------------------------------------- |

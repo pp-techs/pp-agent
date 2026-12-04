@@ -26,6 +26,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ClipboardIcon,
   FolderOpenIcon,
   LogInIcon,
   MailIcon,
@@ -61,6 +62,7 @@ import {
   useSaveMcpServer,
   useTestEmailAccount,
 } from "@/lib/extension-queries";
+import { connectorDiagnostics, connectorErrorKind } from "@/lib/connector-error";
 import { GOOGLE_CLIENT } from "@/lib/google-oauth";
 import {
   addressPresetUrl,
@@ -117,19 +119,60 @@ function CardShell({
   );
 }
 
+/** A failure in plain words, with the details one tap away for whoever has to fix it. */
+function ConnectorProblem({
+  bridge,
+  server,
+  connector,
+}: {
+  bridge: DesktopBridge;
+  server: McpServerView;
+  connector: string | null;
+}) {
+  const { t } = useTranslation("extensions");
+  const kind = connectorErrorKind(server.error ?? "");
+  // A token preset signs in with what the person pasted, so that is what to check.
+  const token = connector === "github" && (kind === "signIn" || kind === "refused");
+
+  async function copy() {
+    const state = await bridge.updates.state().catch(() => null);
+    const report = connectorDiagnostics({
+      server,
+      connector,
+      appVersion: state?.currentVersion ?? "unknown",
+    });
+    await navigator.clipboard.writeText(report).then(
+      () => toast.success(t("connectors.diagnostics.copied")),
+      (error: unknown) => toast.error(String(error)),
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-1 px-3">
+      <p className="text-xs break-words text-destructive">
+        {token ? t("connectors.tokenRefused") : t(`connectors.problems.${kind}`)}
+      </p>
+      <Button size="xs" variant="ghost" onClick={() => void copy()}>
+        <ClipboardIcon />
+        {t("connectors.diagnostics.copy")}
+      </Button>
+    </div>
+  );
+}
+
 /** One signed-in account (or folder, or open server) of a service, inside its card. */
 function ServerRow({
   bridge,
   server,
   label,
-  hint,
+  connector,
   onEdit,
 }: {
   bridge: DesktopBridge;
   server: McpServerView;
   label?: string;
-  /** What to check when the server refuses the connection. */
-  hint?: string;
+  /** The preset the server belongs to; null for a custom one. */
+  connector: string | null;
   onEdit: () => void;
 }) {
   const { t } = useTranslation("extensions");
@@ -152,12 +195,7 @@ function ServerRow({
         <McpServerMenu server={server} actions={actions} onEdit={onEdit} withToggle />
       </div>
       {server.state === "failed" && server.error && (
-        <p
-          title={server.error}
-          className="line-clamp-6 px-3 text-xs break-words text-destructive [overflow-wrap:anywhere]"
-        >
-          {hint && /status 40[13]\b/.test(server.error) ? hint : summarizeServerError(server.error)}
-        </p>
+        <ConnectorProblem bridge={bridge} server={server} connector={connector} />
       )}
     </div>
   );
@@ -578,13 +616,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
         bridge={bridge}
         server={server}
         label={rowLabel(preset, server.settings, own.length > 1, t("connectors.mainAccount"))}
-        hint={
-          preset.googleScopes
-            ? t("connectors.googleRefused")
-            : preset.setup === "token"
-              ? t("connectors.tokenRefused")
-              : undefined
-        }
+        connector={preset.id}
         onEdit={edit(server)}
       />
     ));
@@ -613,26 +645,29 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
     ? t("email.cardTitle")
     : (detailsGroup?.preset.name ?? detailsCustom?.settings.name);
 
+  // Sits on the line of the first section's title.
+  const addCustom = !isWebApp && (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        setDetails(null);
+        setView({ kind: "form" });
+      }}
+    >
+      <PlusIcon />
+      {t("connectors.custom.action")}
+    </Button>
+  );
+  const heading = (title: string, action?: React.ReactNode) => (
+    <div className="flex min-h-8 items-center justify-between gap-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      {action}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {t("connectors.description")}
-        </p>
-        {!isWebApp && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setDetails(null);
-              setView({ kind: "form" });
-            }}
-          >
-            <PlusIcon />
-            {t("connectors.custom.action")}
-          </Button>
-        )}
-      </div>
-
       {isWebApp && <ComputerOnlyNotice />}
 
       {overview.isError && (
@@ -644,7 +679,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       )}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-        <TabsList className="max-w-full overflow-x-auto">
+        <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
           {(["all", ...shownCategories] as const).map((value) => (
             <TabsTrigger key={value} value={value} className="px-3">
               {t(`connectors.categories.${value}`)}
@@ -654,7 +689,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
         <TabsContent value={tab} className="flex flex-col gap-6">
           {anyConnected && (
             <section className="flex flex-col gap-3">
-              <h3 className="text-sm font-medium">{t("connectors.sections.connected")}</h3>
+              {heading(t("connectors.sections.connected"), addCustom)}
               <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
                 {emailConnected && emailCard}
                 {shownConnected.map(presetCard)}
@@ -679,9 +714,7 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
 
           {anyAvailable && (
             <section className="flex flex-col gap-3">
-              {anyConnected && (
-                <h3 className="text-sm font-medium">{t("connectors.sections.available")}</h3>
-              )}
+              {heading(t("connectors.sections.available"), !anyConnected && addCustom)}
               <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
                 {emailAvailable && emailCard}
                 {shownAvailable.map(presetCard)}
@@ -718,7 +751,12 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
               ))}
             {detailsGroup && presetRows(detailsGroup)}
             {detailsCustom && (
-              <ServerRow bridge={bridge} server={detailsCustom} onEdit={edit(detailsCustom)} />
+              <ServerRow
+                bridge={bridge}
+                server={detailsCustom}
+                connector={null}
+                onEdit={edit(detailsCustom)}
+              />
             )}
           </div>
         </DialogContent>

@@ -219,13 +219,19 @@ import type {
   RemoteAccessControl,
   ServiceControl,
 } from "./host-io.ts";
+import { PluginLibrary } from "./plugins.ts";
 import { configureOutput, emit, errorMessage, openUrl } from "./ipc.ts";
 import { buildOverview, McpCommands, McpConfigFile, McpRegistrations } from "./mcp.ts";
 import { testMailAccount } from "./email/client.ts";
 import { EmailConfigFile } from "./email/config.ts";
 import { emailSecretId } from "./email/names.ts";
 import { createEmailTools } from "./email/tools.ts";
-import { useAppClientMetadata, VaultMcpAuthStore } from "./mcp-auth.ts";
+import {
+  useAppClientMetadata,
+  VaultMcpAuthStore,
+  signInUrl,
+  useAppSignInPage,
+} from "./mcp-auth.ts";
 import {
   authInteraction,
   availableModels,
@@ -435,6 +441,7 @@ interface Services {
   runtime: ModelRuntime;
   settings: SettingsStore;
   skills: SkillLibrary;
+  plugins: PluginLibrary;
   webSearch: WebSearchService;
   mcpConfig: McpConfigFile;
   /** Mailboxes the agent may read and send from (`email.json`); their passwords are in the vault. */
@@ -880,6 +887,7 @@ export class AgentHost {
       // Pi's built-in extensions (MCP config, MCP OAuth tokens, logs) resolve the agent directory
       // from this variable rather than the session options; point them at the app's folder.
       process.env.PI_CODING_AGENT_DIR = paths.agentDir;
+      useAppSignInPage();
       const skillsDir = join(paths.agentDir, "skills");
       for (const dir of [paths.workspaceDir, paths.agentDir, paths.sessionDir, skillsDir])
         mkdirSync(dir, { recursive: true });
@@ -935,6 +943,7 @@ export class AgentHost {
         runtime,
         settings,
         skills,
+        plugins: new PluginLibrary(paths.agentDir, skills, mcpConfig),
         webSearch: new WebSearchService(settings, this.credentials),
         mcpConfig,
         emailConfig,
@@ -1139,6 +1148,31 @@ export class AgentHost {
         return services.skills.previewSource(command.source);
       case "import_skill_source":
         return this.importSkillSource(command.source, command.names);
+
+      case "list_plugins":
+        return services.plugins.list();
+      case "preview_plugin_source":
+        return services.plugins.preview(command.source);
+      case "install_plugin":
+        await services.plugins.install(
+          command.source,
+          command.name,
+          services.settings.get().disabledSkills,
+          command.scope,
+        );
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
+        return services.plugins.list();
+      case "set_plugin_scope":
+        await services.plugins.setScope(command.name, command.scope);
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
+        return services.plugins.list();
+      case "remove_plugin":
+        await services.plugins.remove(command.name);
+        this.changed(["skills", "mcp"], { reload: true, mcp: true });
+        this.refreshIdleChats();
+        return services.plugins.list();
 
       case "list_mcp_servers":
         return buildOverview(
@@ -2796,7 +2830,7 @@ export class AgentHost {
         // Pi's own mcp.json loading is off: the agent extension registers the agent's servers.
         createMcpExtension({
           loadConfig: () => ({ servers: [], errors: [] }),
-          openUrl,
+          openUrl: (url) => openUrl(signInUrl(url)),
           ...(this.mcpAuth ? { credentials: this.mcpAuth.asPiStore() } : {}),
         }),
       ],
@@ -2804,6 +2838,7 @@ export class AgentHost {
       skillsOverride: (base) => {
         const disabled = settings.get().disabledSkills;
         const allowed = scope.agent().skills;
+        const plugins = this.pluginAccess(scope.agent().id, scope.workspace().id);
         // A folder's own skills load only once the person trusted that workspace for skills.
         const workspaceTrusted = this.skillsTrusted(cwd);
         return {
@@ -2811,9 +2846,9 @@ export class AgentHost {
             (skill) =>
               (workspaceTrusted || isInside(resolve(skills.dir), resolve(skill.filePath))) &&
               !disabled.includes(skill.name) &&
-              // The agent's list is the last, closest filter over the installed and the
-              // workspace's skills.
-              (allowed === null || allowed.includes(skill.name)),
+              // A plugin's skill follows where the plugin is used; the agent's list is the
+              // filter over every other installed and workspace skill.
+              (plugins.skill(skill.name) ?? (allowed === null || allowed.includes(skill.name))),
           ),
           diagnostics: base.diagnostics,
         };
@@ -2877,6 +2912,7 @@ export class AgentHost {
               model: findAvailable(runtime, agent.model),
               tools: helperTools(settings.get(), agent.tools),
               skills: agent.skills,
+              skillRule: this.pluginAccess(agent.id, scope.workspace().id).skill,
             })),
           pathRules: () => this.pathRules(),
           skillPaths: () =>
@@ -2938,10 +2974,9 @@ export class AgentHost {
       todoReminded: false,
       skillsBefore: Promise.resolve(""),
       questions: new Map(),
-      mcpServers: new McpRegistrations(mcpConfig, (name) => {
-        const { mcpServers } = this.agentOf(state);
-        return mcpServers === null || mcpServers.includes(name);
-      }),
+      mcpServers: new McpRegistrations(mcpConfig, (name) =>
+        this.usesServer(this.agentOf(state), this.workspaceOf(state).id, name),
+      ),
       running: false,
       pendingTitle: null,
       memoryTimer: null,
@@ -3451,7 +3486,7 @@ export class AgentHost {
    * - `computerApps` (the window's conversations only) holds the apps the person allowed for the
    *   conversation; without it the computer tool is blocked.
    * - `yolo` (the window's conversations only) reports the conversation's own yolo switch; it runs
-   *   every allowed tool without asking, on top of Settings › Tools, and auto-allows a computer
+   *   every allowed tool without asking, on top of Settings › Advanced › Tools, and auto-allows a computer
    *   app's first use in the conversation too (an app that is protected or blocked still refuses).
    * - `chatAccess` (chats only): a chat other people may talk in ignores yolo mode and asks the
    *   owner before every tool that reaches beyond the chat (`callRule`).
@@ -3564,7 +3599,8 @@ export class AgentHost {
     const services = this.services;
     if (!services) return { trusted: [], denied: [] };
     return {
-      trusted: [services.skills.dir],
+      // A plugin's skills read the files kept with the plugin (`${CLAUDE_PLUGIN_ROOT}`).
+      trusted: [services.skills.dir, join(services.paths.agentDir, "plugins")],
       denied: deniedFolders(dirname(services.paths.settingsFile)),
     };
   }
@@ -5070,9 +5106,8 @@ export class AgentHost {
           }
         }
       }
-      mcpServers = new McpRegistrations(
-        mcpConfig,
-        (name) => agent.mcpServers === null || agent.mcpServers.includes(name),
+      mcpServers = new McpRegistrations(mcpConfig, (name) =>
+        this.usesServer(agent, workspace.id, name),
       );
       session = await this.buildSession(manager, null, {
         agent: () => agent,
@@ -5826,10 +5861,9 @@ export class AgentHost {
       manager.appendCustomEntry(ORIGIN_ENTRY_TYPE, { kind: "chat" });
       manager.appendSessionInfo(channelTitle(channel.label, new Date(), currentLanguage()));
     }
-    const mcpServers = new McpRegistrations(mcpConfig, (name) => {
-      const { mcpServers: allowed } = findAgent(settings.get().agents, agent.id);
-      return allowed === null || allowed.includes(name);
-    });
+    const mcpServers = new McpRegistrations(mcpConfig, (name) =>
+      this.usesServer(findAgent(settings.get().agents, agent.id), workspace.id, name),
+    );
     const runtime: ChatRuntime & { agentId: string; workspaceId: string } = {
       turn: null,
       pending: new Set(),
@@ -5958,6 +5992,15 @@ export class AgentHost {
   }
 
   /** Releases the chat's session (the conversation stays on disk). */
+  /**
+   * Chats keep their session between messages, with the skills and connections it loaded. After a
+   * plugin change, the chats that are not answering are closed, so their next message opens them
+   * with what the plugins now allow.
+   */
+  private refreshIdleChats(): void {
+    for (const [chatKey, chat] of [...this.chats]) if (chat.turn === null) this.closeChat(chatKey);
+  }
+
   private closeChat(chatKey: string): void {
     const chat = this.chats.get(chatKey);
     if (!chat) return;
@@ -6297,6 +6340,18 @@ export class AgentHost {
     return agent;
   }
 
+  private pluginAccess(agentId: string, workspaceId: string) {
+    return this.requireServices().plugins.access(agentId, workspaceId);
+  }
+
+  /** A plugin's connection follows where the plugin is used; any other, the agent's list. */
+  private usesServer(agent: AgentProfile, workspaceId: string, name: string): boolean {
+    return (
+      this.pluginAccess(agent.id, workspaceId).server(name) ??
+      (agent.mcpServers === null || agent.mcpServers.includes(name))
+    );
+  }
+
   /** MCP commands reach only the servers the open conversation's agent connects to. */
   private requireUsedServer(name: string): void {
     if (!this.mcpServers.uses(name))
@@ -6397,9 +6452,9 @@ function agentChanges(
   switched: boolean,
 ): Partial<PendingChanges> {
   return {
-    mcp: !sameList(before.mcpServers, after.mcpServers),
+    mcp: switched || !sameList(before.mcpServers, after.mcpServers),
     tools: !sameList(before.tools, after.tools) || before.memory !== after.memory,
-    reload: !sameList(before.skills, after.skills),
+    reload: switched || !sameList(before.skills, after.skills),
     agentModel:
       after.model !== null &&
       (switched ||

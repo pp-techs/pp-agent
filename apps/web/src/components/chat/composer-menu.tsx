@@ -87,7 +87,7 @@ export function ComposerMenu({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => void SettingsModal.show({ bridge, section: "skills" })}
+              onClick={() => void SettingsModal.show({ bridge, section: "plugins", tab: "skills" })}
             >
               <SettingsIcon />
               {t("composerMenu.manageSkills")}

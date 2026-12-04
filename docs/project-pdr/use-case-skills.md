@@ -9,7 +9,7 @@ The app ships two skills in `apps/desktop/resources/skills/` and copies them int
 - `officecli`: the OfficeCLI workflow behind `office_read` and `office_edit`.
 - `skill-creator`: writing and improving skills.
 
-## Author (Settings › Skills)
+## Author (Settings › Plugins › Skills)
 
 - **Import** from a folder (copied) or a `.zip` / `.skill` archive (every directory containing `SKILL.md` becomes a skill). Path traversal is rejected; archives expanding beyond 100 MB are refused. An existing name is an error.
 - **Create or edit** in the app: name, description, body, and whether the model may load it on its own. Saving writes the frontmatter (`disable-model-invocation: true` when it runs only when asked) and keeps other frontmatter keys; renaming moves the folder.

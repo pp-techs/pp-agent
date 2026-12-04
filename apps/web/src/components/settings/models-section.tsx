@@ -67,7 +67,9 @@ import { useTranslation } from "react-i18next";
 import { BrandLogo } from "@/components/brand-logo";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 import { OptionGroup, SubOptions, SwitchRow } from "@/components/settings/option-group";
+import { DefaultModelField } from "@/components/settings/general-section";
 import { SectionHeading } from "@/components/settings/section-heading";
+import { TabbedSection } from "@/components/settings/tabbed-section";
 import { VoiceSettings } from "@/components/settings/voice-settings";
 import { groupByProvider, modelKey, modelLabel, modelLabeler } from "@/lib/models";
 import { providerLogo } from "@/lib/provider-logos";
@@ -105,7 +107,7 @@ const AUTOMATIC = "automatic";
 function GroupHeading({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <h3 className="text-xs font-medium text-muted-foreground uppercase">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
     </div>
   );
@@ -880,7 +882,15 @@ function FastModelField({ bridge }: { bridge: DesktopBridge }) {
   );
 }
 
-export function ModelsSection({ bridge }: { bridge: DesktopBridge }) {
+type ModelsTab = "providers" | "gateways" | "defaults";
+
+export function ModelsSection({
+  bridge,
+  initialTab,
+}: {
+  bridge: DesktopBridge;
+  initialTab?: string;
+}) {
   const { t } = useTranslation("models");
   const providers = useQuery(providersQuery(bridge));
   const gateways = useQuery(gatewaysQuery(bridge));
@@ -906,111 +916,144 @@ export function ModelsSection({ bridge }: { bridge: DesktopBridge }) {
         provider.name.toLowerCase().includes(query) ||
         provider.id.toLowerCase().includes(query)),
   );
-  // Connected gateways already show their own card above, with the same Edit action.
-  const connectedIds = new Set(connected.map((provider) => provider.id));
+  // The Gateways tab lists every gateway, connected or not: it is where they are managed.
   const allGateways = gateways.data ?? [];
-  const gatewayList = allGateways.filter((gateway) => !connectedIds.has(gateway.id));
   const editedGateway = allGateways.find((gateway) => gateway.id === editing);
 
   return (
-    <div className="flex flex-col gap-6">
-      <SectionHeading title={t("section.title")} description={t("section.description")} />
-
-      <section className="flex flex-col gap-2">
-        <GroupHeading title={t("section.connected.heading")} />
-        {connected.length === 0 ? (
-          <Empty className="border border-dashed p-6">
-            <EmptyHeader>
-              <EmptyTitle>{t("section.connected.emptyTitle")}</EmptyTitle>
-              <EmptyDescription>{t("section.connected.emptyDescription")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {connected.map((provider) => (
-              <ProviderRow
-                key={provider.id}
-                provider={provider}
-                commands={commands}
-                onEditGateway={editGateway}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <GroupHeading title={t("fastModel.label")} />
-        <FastModelField bridge={bridge} />
-      </section>
-
-      <VoiceSettings bridge={bridge} />
-
-      <section className="flex flex-col gap-2">
-        <GroupHeading title={t("section.gateways.heading")}>
-          <Button variant="outline" size="sm" onClick={() => editGateway("new")}>
-            <PlusIcon data-icon="inline-start" />
-            {t("section.gateways.add")}
-          </Button>
-        </GroupHeading>
-        {gatewayList.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("section.gateways.hint")}</p>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {gatewayList.map((gateway) => (
-              <GatewayRow
-                key={gateway.id}
-                gateway={gateway}
-                commands={commands}
-                onEdit={() => editGateway(gateway.id)}
-              />
-            ))}
-          </div>
-        )}
-        <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-          <DialogContent className="flex h-[85vh] flex-col gap-0 overflow-hidden p-6 sm:max-w-2xl">
-            {editing !== null && (
-              <GatewayForm
-                key={editing}
-                gateway={editedGateway}
-                commands={commands}
-                onDone={() => setEditing(null)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <GroupHeading title={t("section.available.heading")} />
-        <InputGroup>
-          <InputGroupInput
-            aria-label={t("section.available.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t("section.available.search")}
-          />
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-        </InputGroup>
-        {available.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {query ? t("section.available.noMatch") : t("section.available.allConnected")}
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {available.map((provider) => (
-              <ProviderRow
-                key={provider.id}
-                provider={provider}
-                commands={commands}
-                onEditGateway={editGateway}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+    <>
+      <TabbedSection<ModelsTab>
+        id="models"
+        initialTab={initialTab}
+        tabs={[
+          {
+            value: "providers",
+            label: t("section.tabs.providers"),
+            content: (
+              <div className="flex flex-col gap-6">
+                <SectionHeading title={t("section.title")} description={t("section.description")} />
+                <section className="flex flex-col gap-2">
+                  <GroupHeading title={t("section.connected.heading")} />
+                  {connected.length === 0 ? (
+                    <Empty className="border border-dashed p-6">
+                      <EmptyHeader>
+                        <EmptyTitle>{t("section.connected.emptyTitle")}</EmptyTitle>
+                        <EmptyDescription>
+                          {t("section.connected.emptyDescription")}
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                      {connected.map((provider) => (
+                        <ProviderRow
+                          key={provider.id}
+                          provider={provider}
+                          commands={commands}
+                          onEditGateway={editGateway}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+                <section className="flex flex-col gap-2">
+                  <GroupHeading title={t("section.available.heading")} />
+                  <InputGroup>
+                    <InputGroupInput
+                      aria-label={t("section.available.search")}
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder={t("section.available.search")}
+                    />
+                    <InputGroupAddon>
+                      <SearchIcon />
+                    </InputGroupAddon>
+                  </InputGroup>
+                  {available.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {query ? t("section.available.noMatch") : t("section.available.allConnected")}
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                      {available.map((provider) => (
+                        <ProviderRow
+                          key={provider.id}
+                          provider={provider}
+                          commands={commands}
+                          onEditGateway={editGateway}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            ),
+          },
+          {
+            value: "gateways",
+            label: t("section.gateways.heading"),
+            content: (
+              <div className="flex flex-col gap-6">
+                <SectionHeading
+                  title={t("section.gateways.heading")}
+                  description={t("section.gateways.hint")}
+                >
+                  <Button variant="outline" size="sm" onClick={() => editGateway("new")}>
+                    <PlusIcon data-icon="inline-start" />
+                    {t("section.gateways.add")}
+                  </Button>
+                </SectionHeading>
+                <section className="flex flex-col gap-2">
+                  {allGateways.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t("section.gateways.empty")}</p>
+                  ) : (
+                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+                      {allGateways.map((gateway) => (
+                        <GatewayRow
+                          key={gateway.id}
+                          gateway={gateway}
+                          commands={commands}
+                          onEdit={() => editGateway(gateway.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            ),
+          },
+          {
+            value: "defaults",
+            label: t("section.tabs.defaults"),
+            content: (
+              <div className="flex flex-col gap-6">
+                <SectionHeading
+                  title={t("section.tabs.defaults")}
+                  description={t("section.tabs.defaultsDescription")}
+                />
+                <DefaultModelField bridge={bridge} />
+                <section className="flex flex-col gap-2">
+                  <GroupHeading title={t("fastModel.label")} />
+                  <FastModelField bridge={bridge} />
+                </section>
+                <VoiceSettings bridge={bridge} />
+              </div>
+            ),
+          },
+        ]}
+      />
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="flex h-[85vh] flex-col gap-0 overflow-hidden p-6 sm:max-w-2xl">
+          {editing !== null && (
+            <GatewayForm
+              key={editing}
+              gateway={editedGateway}
+              commands={commands}
+              onDone={() => setEditing(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

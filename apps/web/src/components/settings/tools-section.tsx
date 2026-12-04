@@ -267,7 +267,7 @@ function ToolGroup({
   const { t } = useTranslation("extensions");
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-muted-foreground uppercase">
+      <h3 className="text-xs font-medium text-muted-foreground">
         <CollapsibleTrigger
           className={cn(
             "flex w-full cursor-pointer items-center gap-1.5 rounded-lg text-left outline-none",
@@ -299,7 +299,7 @@ function ToolGroup({
 /**
  * A single switch that makes every tool run without asking, as if each had policy "allow" (the
  * shell too, once its own master switch is on). It does not turn off tools, or re-enable the
- * shell: Settings › Tools and "Allow shell commands" still decide what the agent can reach at
+ * shell: Settings › Advanced › Tools and "Allow shell commands" still decide what the agent can reach at
  * all, yolo mode only removes the approval step for what is already allowed.
  */
 function YoloModeSettings({ bridge }: { bridge: DesktopBridge }) {

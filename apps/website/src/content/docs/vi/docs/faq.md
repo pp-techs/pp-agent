@@ -41,7 +41,7 @@ Có. Bạn có thể dùng ứng dụng trên điện thoại hoặc mở PP Age
 
 ## Cập nhật thế nào?
 
-PP Agent tự kiểm tra bản mới khi mở. Bạn cũng có thể vào **Cài đặt › Chung › Cập nhật**.
+PP Agent tự kiểm tra bản mới khi mở. Bạn cũng có thể vào **Cài đặt › Nâng cao › Hệ thống**.
 
 ## Mã nguồn ở đâu?
 

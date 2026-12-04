@@ -22,7 +22,7 @@ Không sửa tệp gốc.
 
 ## Chạy khi đã đóng cửa sổ
 
-Bật **Cài đặt › Chạy nền** để PP Agent tiếp tục làm việc sau khi bạn đóng ứng dụng. Nếu tắt, việc định kỳ chỉ chạy khi ứng dụng đang mở.
+Bật **Cài đặt › Nâng cao › Chạy nền** để PP Agent tiếp tục làm việc sau khi bạn đóng ứng dụng. Nếu tắt, việc định kỳ chỉ chạy khi ứng dụng đang mở.
 
 ## Việc cần phê duyệt
 

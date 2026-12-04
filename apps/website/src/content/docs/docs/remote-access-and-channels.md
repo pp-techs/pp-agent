@@ -37,7 +37,7 @@ Only the paired account gets replies. When PP Agent needs approval, the question
 
 ## Keep it running
 
-Turn on **Settings › Background** so PP Agent keeps replying after you close the window. Without it, the app must be open.
+Turn on **Settings › Advanced › Background** so PP Agent keeps replying after you close the window. Without it, the app must be open.
 
 Related: [Scheduled tasks](/docs/scheduled-tasks/),
 [Safety and privacy](/docs/security-and-privacy/).

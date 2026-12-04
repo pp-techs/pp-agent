@@ -41,7 +41,7 @@ Yes. You can use the phone app, or open PP Agent from a phone on the same Wi-Fi.
 
 ## How do updates work?
 
-PP Agent checks when it starts. You can also use **Settings › General › Updates**.
+PP Agent checks when it starts. You can also use **Settings › Advanced › System**.
 
 ## Where is the source?
 
