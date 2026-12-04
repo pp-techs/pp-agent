@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.42.0] — 2026-12-04
+
+Connectors has two new cards: Canva, and Metabase for your company's own Metabase address.
+
+Installers built with a Google client offer the Google connectors: Gmail, Calendar, Drive, Docs, Sheets, Slides and Chat.
+
+Connectors now has tabs that filter the services by category, and a connected card shows a one-line status, with its accounts in a Details dialog. There are also new Google Slides and Google Chat cards.
+
 ## [0.41.0] — 2026-12-04
 
 Research started from Telegram or Zalo now follows the same rules as in the window: a model error pauses it and is reported, the first turn counts towards the turn limit and reaching the limit is reported, a first turn that does no work now waits instead of carrying on, and the web pages it opens are counted. Zalo no longer asks you to confirm a research plan that could not be sent. Leaving a conversation while it researches now pauses the research instead of letting it start another turn unseen. Deleting a conversation that a chat has open now stops and closes it, so it cannot reappear.
