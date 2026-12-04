@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.41.0] — 2026-12-04
+
+Research started from Telegram or Zalo now follows the same rules as in the window: a model error pauses it and is reported, the first turn counts towards the turn limit and reaching the limit is reported, a first turn that does no work now waits instead of carrying on, and the web pages it opens are counted. Zalo no longer asks you to confirm a research plan that could not be sent. Leaving a conversation while it researches now pauses the research instead of letting it start another turn unseen. Deleting a conversation that a chat has open now stops and closes it, so it cannot reappear.
+
+Import skills from GitHub: in Settings › Skills, choose Import › From a GitHub link, paste a public repository or folder link, `owner/repo`, or an `npx skills add` command, and pick the skills to add.
+
+The Yolo mode button in the chat now shows a rabbit instead of a shield.
+
 ## [0.40.2] — 2026-12-03
 
 Browser tabs, the new tab page's suggestions and address suggestions now show each website's own icon. Sites you visited before show their icon after the next visit.
