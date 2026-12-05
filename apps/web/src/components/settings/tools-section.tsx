@@ -527,7 +527,9 @@ function ToolRow({ bridge, tool }: { bridge: DesktopBridge; tool: ToolSummary })
         <ItemTitle className="line-clamp-none flex flex-wrap">
           {title}
           {title !== tool.name && (
-            <span className="font-mono text-xs font-normal text-muted-foreground">{tool.name}</span>
+            <span className="min-w-0 font-mono text-xs font-normal break-all text-muted-foreground">
+              {tool.name}
+            </span>
           )}
         </ItemTitle>
         {tool.description && (

@@ -176,7 +176,7 @@
       "nameTaken": "Đã có Agent khác dùng tên này."
     },
     "model": {
-      "description": "Chat với trợ lý này sẽ dùng model này.",
+      "description": "Chọn trợ lý này thì chat chuyển sang model này.",
       "keep": "Giữ mô hình của cuộc trò chuyện"
     },
     "checklist": {

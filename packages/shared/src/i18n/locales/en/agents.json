@@ -180,7 +180,7 @@
       "nameTaken": "Another agent already has this name."
     },
     "model": {
-      "description": "Chats with this agent use this model.",
+      "description": "Picking this agent switches the chat to this model.",
       "keep": "Keep the chat's model"
     },
     "checklist": {

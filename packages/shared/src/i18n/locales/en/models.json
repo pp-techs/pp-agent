@@ -30,7 +30,7 @@
     "automatic": "Automatic",
     "notAvailable": "{{modelId}} (not available)",
     "needsKey": "{{name}} (needs key)",
-    "hint": "For titles and memory. Automatic picks the cheapest."
+    "hint": "For titles and memory. Automatic picks the cheapest from the chat model's provider, else the chat model."
   },
   "modelCount_one": "{{count}} model",
   "modelCount_other": "{{count}} models",

@@ -30,7 +30,7 @@
     "automatic": "Tự động",
     "notAvailable": "{{modelId}} (không khả dụng)",
     "needsKey": "{{name}} (cần khóa)",
-    "hint": "Dùng đặt tên và ghi nhớ. Tự động chọn model rẻ nhất."
+    "hint": "Dùng đặt tên và ghi nhớ. Tự động chọn model rẻ nhất cùng nhà cung cấp, không có thì dùng model của chat."
   },
   "modelCount_other": "{{count}} mô hình",
   "apiTypes": {
