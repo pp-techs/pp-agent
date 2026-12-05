@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- `vp run version-packages` adds each release's section from its changesets; edit it in the Version Packages PR. -->
 
+## [0.43.1] — 2026-12-05
+
+Settings fits a phone screen: far less sideways scrolling, theme choice, tool permissions and device row no longer squeezed, one back arrow in editors (the agent and workspace editors now ask before dropping unsaved changes from it too), and shorter guide text.
+
 ## [0.43.0] — 2026-12-04
 
 Settings › Plugins › Packs adds plugins made for Claude from a public GitHub repository: their skills, their commands and their web connections. Hooks, helper agents and programs a plugin would run on your computer are not added.
