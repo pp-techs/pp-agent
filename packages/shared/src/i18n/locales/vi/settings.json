@@ -77,9 +77,9 @@
     },
     "tabs": {
       "appearance": "Giao diện",
-      "appearanceDescription": "Ngôn ngữ và màu sắc của ứng dụng.",
+      "appearanceDescription": "Ngôn ngữ và màu sắc.",
       "app": "Ứng dụng",
-      "appDescription": "Nơi lưu tệp của bạn và cách ứng dụng chạy trên máy này."
+      "appDescription": "Tệp và cách ứng dụng chạy."
     }
   },
   "advanced": {
@@ -126,7 +126,7 @@
   },
   "voice": {
     "title": "Nhập bằng giọng nói",
-    "description": "Nói thay vì gõ: nút micro trong ô nhập tin nhắn chuyển bản ghi âm của bạn thành văn bản. whisper.cpp chạy ngay trên máy tính này, hoặc bản ghi âm được gửi đến dịch vụ bạn chọn ở đây.",
+    "description": "Bấm nút micro để chuyển lời nói thành chữ.",
     "provider": {
       "label": "Nhà cung cấp",
       "none": "Chưa thiết lập",
@@ -136,7 +136,7 @@
     },
     "local": {
       "modelLabel": "Mô hình cục bộ",
-      "modelHelp": "Mô hình whisper chạy trên máy tính này. Mô hình nhỏ nhanh hơn; mô hình lớn nhận diện giọng và âm thanh nhiễu tốt hơn.",
+      "modelHelp": "Model nhỏ nhanh hơn, model lớn chính xác hơn.",
       "models": {
         "tiny": "Tiny (74 MB)",
         "base": "Base (141 MB)",
@@ -168,11 +168,11 @@
   },
   "memory": {
     "title": "Bộ nhớ",
-    "description": "Những ghi chú ngắn mà agent giữ lại giữa các cuộc trò chuyện, ví dụ sở thích của bạn. Chúng được thêm vào mỗi cuộc trò chuyện mới như thông tin tham khảo, không phải chỉ dẫn. Mỗi ghi chú được ghi nhớ ở mọi nơi hoặc chỉ trong một workspace. Ghi chú đã ghim đứng đầu hồ sơ của agent.",
+    "description": "Ghi chú trợ lý giữ qua các cuộc trò chuyện, như sở thích của bạn.",
     "enable": {
       "legend": "Bộ nhớ dài hạn",
       "label": "Ghi nhớ ghi chú giữa các cuộc trò chuyện",
-      "description": "Khi tắt, agent không nhận ghi chú nào và không thể lưu ghi chú mới. Mỗi agent cũng có thể tự tắt bộ nhớ."
+      "description": "Khi tắt, trợ lý không đọc và không lưu ghi chú."
     },
     "add": "Thêm ghi chú",
     "clearAll": "Xóa tất cả",
@@ -356,7 +356,7 @@
     "loadError": "Không tải được trang này",
     "service": {
       "title": "Chạy nền",
-      "description": "Tác nhân tiếp tục chạy khi bạn đóng cửa sổ hoặc thoát ứng dụng. Nó vẫn trả lời tin nhắn và thực hiện các tác vụ định kỳ đúng giờ. Nó tự khởi động khi bạn đăng nhập vào máy tính.",
+      "description": "Vẫn trả lời và chạy tác vụ đã hẹn khi bạn thoát ứng dụng. Tự khởi động khi bạn đăng nhập.",
       "switchLabel": "Chạy nền",
       "manager": "Do {{manager}} quản lý",
       "managers": {
@@ -382,7 +382,7 @@
     },
     "approval": {
       "title": "Việc cần duyệt được hỏi trong cuộc trò chuyện",
-      "description": "Khi một kênh bật, mọi việc tác nhân làm mà cần bạn duyệt sẽ được hỏi ngay trong cuộc trò chuyện đó (Telegram có nút bấm; Zalo yêu cầu bạn trả lời bằng một số). Các công cụ đặt là “Luôn hỏi” trong Cài đặt › Nâng cao › Công cụ có thể được duyệt ở đó. Chỉ người đã ghép nối mới trả lời hoặc ra lệnh cho bot được."
+      "description": "Thao tác cần phê duyệt được hỏi ngay trong khung chat. Chỉ người đã ghép mới trả lời được."
     },
     "telegram": {
       "title": "Telegram",
@@ -688,7 +688,7 @@
   },
   "remote": {
     "title": "Truy cập từ xa",
-    "description": "Dùng PP Agent từ điện thoại hoặc máy tính khác, và mở PP Agent của máy tính khác trong cửa sổ riêng.",
+    "description": "Dùng PP Agent từ điện thoại hoặc máy tính khác.",
     "loadError": "Không tải được trang này",
     "enable": {
       "title": "Mở PP Agent trong mạng nội bộ",
@@ -738,7 +738,7 @@
     },
     "thisDevice": {
       "title": "Thiết bị này",
-      "description": "Đã ghép nối với tên {{name}}. Bật hoặc tắt truy cập từ xa, ghép nối và hủy ghép nối thiết bị trong PP Agent trên máy tính.",
+      "description": "Đã ghép với tên {{name}}. Quản lý thiết bị trong PP Agent trên máy tính.",
       "unpair": "Hủy ghép nối thiết bị này",
       "unpairTitle": "Hủy ghép nối thiết bị này?",
       "unpairDescription": "Bạn sẽ cần mã ghép nối mới từ máy tính để dùng lại PP Agent tại đây."
@@ -754,7 +754,7 @@
     },
     "computerOnly": {
       "title": "Chỉ bật được trên máy tính",
-      "description": "Để an toàn, các cài đặt cho phép Agent khởi chạy chương trình hoặc bỏ qua bước phê duyệt chỉ bật được trong PP Agent trên máy tính. Bạn vẫn có thể tắt chúng tại đây."
+      "description": "Để an toàn, chỉ bật được trong PP Agent trên máy tính. Ở đây bạn chỉ có thể tắt."
     }
   }
 }

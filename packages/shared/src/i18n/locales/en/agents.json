@@ -119,7 +119,7 @@
   },
   "agentsSection": {
     "title": "Agents",
-    "description": "Assistants set up for a kind of work: their own rules, tools, skills, model, and folder. Pick one for each chat from the message box.",
+    "description": "Assistants with their own rules, tools and model.",
     "newAgent": "New agent",
     "loadError": "Couldn't load your agents",
     "copyName": "{{name}} copy",
@@ -154,7 +154,7 @@
     "editTitle": "Edit agent",
     "editNamed": "Edit “{{name}}”",
     "backToAgents": "Back to agents",
-    "subtitleDefault": "The built-in agent. You can change it, but not delete it.",
+    "subtitleDefault": "Built in; cannot be deleted.",
     "subtitle": "An agent is an assistant set up for one kind of work.",
     "openError": "Couldn't open this agent",
     "notFound": {
@@ -168,7 +168,7 @@
       "description": {
         "label": "Description",
         "placeholder": "Helps the finance team with month-end reports and expense questions.",
-        "help": "Shown in the agent list and at the start of a new chat."
+        "help": "Shown in the agent list and new chats."
       },
       "instructions": {
         "placeholder": "You help the finance team close the month.\n- Answer in short bullet points.\n- Always say which file a number comes from.\n- Never change the original spreadsheets; save results as new files.",
@@ -180,7 +180,7 @@
       "nameTaken": "Another agent already has this name."
     },
     "model": {
-      "description": "When you pick this agent, the chat switches to this model. New chats with it start on it.",
+      "description": "Chats with this agent use this model.",
       "keep": "Keep the chat's model"
     },
     "checklist": {
@@ -215,7 +215,7 @@
     },
     "starterPrompts": {
       "legend": "Starter prompts",
-      "description": "Buttons shown on a new chat with this agent. Clicking one sends it right away.",
+      "description": "One tap on a new chat sends it.",
       "inputLabel": "Starter prompt {{number}}",
       "placeholder": "Summarise this month's expenses by team",
       "remove": "Remove starter prompt {{number}}",
@@ -224,7 +224,7 @@
     "memory": {
       "legend": "Memory",
       "label": "Use long-term memory",
-      "description": "Adds the saved notes to this agent's conversations and lets it save new ones."
+      "description": "Lets this agent read and save notes."
     },
     "tabs": {
       "general": "General",
@@ -260,7 +260,7 @@
     "editTitle": "Edit workspace",
     "editNamed": "Edit “{{name}}”",
     "backToWorkspaces": "Back to workspaces",
-    "subtitleBuiltIn": "The built-in workspace. You can change it, but not delete it.",
+    "subtitleBuiltIn": "Built in; cannot be deleted.",
     "subtitle": "A workspace groups chats around one folder, with its own rules and defaults.",
     "openError": "Couldn't open this workspace",
     "notFound": {
@@ -283,8 +283,8 @@
     },
     "folder": {
       "legend": "Folder",
-      "descriptionFixed": "Where chats in this workspace work and save files. It cannot be changed after the workspace is created.",
-      "descriptionNew": "Where chats in this workspace work and save files. Chosen once; it cannot be changed later.",
+      "descriptionFixed": "Where chats save files. Cannot be changed.",
+      "descriptionNew": "Where chats save files. Cannot be changed later.",
       "none": "No folder chosen",
       "choose": "Choose…",
       "required": "Choose a folder for the workspace.",
@@ -299,7 +299,7 @@
     },
     "defaults": {
       "legend": "Defaults for new chats",
-      "description": "The agent a new chat in this workspace starts with. You can still change it in the chat.",
+      "description": "What new chats start with.",
       "agent": "Agent",
       "agentInherit": "The agent picked last"
     },

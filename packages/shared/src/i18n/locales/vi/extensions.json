@@ -48,7 +48,7 @@
       "title": "Công cụ",
       "description": "Chọn những việc Agent được tự làm và những việc Agent phải hỏi bạn trước."
     },
-    "policyHelp": "<strong>Tự động</strong> cho phép các công cụ chỉ xem thông tin chạy tự do và hỏi trước khi có điều gì bị thay đổi. <strong>Tắt</strong> ẩn hoàn toàn công cụ khỏi Agent.",
+    "policyHelp": "<strong>Tự động</strong> hỏi trước khi thay đổi. <strong>Tắt</strong> ẩn công cụ.",
     "policy": {
       "auto": "Tự động",
       "ask": "Luôn hỏi",
@@ -127,7 +127,7 @@
     "yolo": {
       "enable": {
         "label": "Chế độ yolo",
-        "description": "Bỏ qua bước hỏi xác nhận cho mọi công cụ đã được cho phép, kể cả lệnh shell khi “Cho phép lệnh shell” đang bật, và bước xác nhận lần đầu cho ứng dụng mà công cụ “Dùng ứng dụng trên máy tính này” mở. Không tự bật thêm công cụ nào."
+        "description": "Chạy mọi công cụ đã cho phép mà không hỏi."
       },
       "confirm": {
         "title": "Bật chế độ yolo?",
@@ -201,7 +201,7 @@
       "title": "Chưa có kỹ năng nào",
       "description": "Hãy tự viết kỹ năng, hoặc nhập từ GitHub hay từ người chia sẻ với bạn (thư mục, tệp .zip hoặc tệp .skill)."
     },
-    "usageHint": "Agent tự chọn kỹ năng phù hợp. Để tự dùng một kỹ năng, hãy gõ <kbd>/skill:name</kbd> trong cuộc trò chuyện, ví dụ <kbd>/skill:{{example}}</kbd>.",
+    "usageHint": "Trợ lý tự chọn kỹ năng, hoặc gõ <kbd>/skill:{{example}}</kbd> trong khung chat.",
     "toast": {
       "none": "Không tìm thấy kỹ năng nào ở đó.",
       "added": "Đã thêm kỹ năng “{{name}}”",

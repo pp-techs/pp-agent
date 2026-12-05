@@ -89,7 +89,6 @@ function LanguageField({ bridge }: { bridge: DesktopBridge }) {
           ))}
         </SelectContent>
       </Select>
-      <FieldDescription>{t("general.language.description")}</FieldDescription>
     </Field>
   );
 }
@@ -200,10 +199,9 @@ export function GeneralSection({
             t("general.tabs.appearanceDescription"),
             <>
               <LanguageField bridge={bridge} />
-              <Field orientation="horizontal">
+              <Field orientation="responsive">
                 <FieldContent>
                   <FieldTitle>{t("general.theme.title")}</FieldTitle>
-                  <FieldDescription>{t("general.theme.description")}</FieldDescription>
                 </FieldContent>
                 <ToggleGroup
                   variant="outline"

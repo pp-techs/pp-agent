@@ -524,7 +524,7 @@ function ToolRow({ bridge, tool }: { bridge: DesktopBridge; tool: ToolSummary })
   return (
     <Item variant="outline" size="sm">
       <ItemContent className="min-w-0">
-        <ItemTitle>
+        <ItemTitle className="line-clamp-none flex flex-wrap">
           {title}
           {title !== tool.name && (
             <span className="font-mono text-xs font-normal text-muted-foreground">{tool.name}</span>
@@ -537,7 +537,8 @@ function ToolRow({ bridge, tool }: { bridge: DesktopBridge; tool: ToolSummary })
           <ItemDescription className="text-xs">{lockedReason(tool, t)}</ItemDescription>
         )}
       </ItemContent>
-      <ItemActions>
+      {/* A phone has no room beside the description: the choice takes its own line. */}
+      <ItemActions className="max-sm:basis-full max-sm:*:w-full max-sm:[&_button]:w-full">
         <PolicyControl bridge={bridge} tool={tool} />
       </ItemActions>
     </Item>

@@ -6,6 +6,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmModal } from "@/components/modals/confirm-modal";
+import { useSettingsBack } from "@/components/settings/settings-subpage";
 
 export interface EditorTab<T extends string> {
   value: T;
@@ -15,11 +16,13 @@ export interface EditorTab<T extends string> {
 }
 
 /**
- * A bar that stays at the top of the Settings page while it scrolls, edge to edge. The page scrolls
+ * A bar that stays at the top of the Settings page while it scrolls, edge to edge (it cancels the page's side
+ * padding, which is smaller on a phone). The page scrolls
  * in a box with 4px of padding on top (`pt-1`), and a sticky box stops below that padding, so it
  * sits 4px higher (`-top-1`) to leave no gap for the scrolled content to show through.
  */
-export const STICKY_BAR = "sticky -top-1 z-10 -mx-6 -mt-1 border-b bg-background px-6 pt-1";
+export const STICKY_BAR =
+  "sticky -top-1 z-10 -mx-4 -mt-1 border-b bg-background px-4 pt-1 md:-mx-6 md:px-6";
 
 /** Underlined page tabs, the same in every editor and on Settings › Plugins. */
 export function LineTabsList<T extends string>({ tabs }: { tabs: EditorTab<T>[] }) {
@@ -29,7 +32,7 @@ export function LineTabsList<T extends string>({ tabs }: { tabs: EditorTab<T>[] 
       className="-mb-px h-9 max-w-full justify-start overflow-x-auto overflow-y-hidden"
     >
       {tabs.map((item) => (
-        <TabsTrigger key={item.value} value={item.value} className="flex-none px-3">
+        <TabsTrigger key={item.value} value={item.value} className="flex-none px-3 max-sm:px-1">
           {item.label}
           {item.marked && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
         </TabsTrigger>
@@ -65,17 +68,26 @@ export function SubPageHeader({
   actions?: React.ReactNode;
   tabs?: React.ReactNode;
 }) {
+  // On a phone the Settings header already has a back arrow, which then runs `onBack`.
+  const backInHeader = useSettingsBack(onBack);
   return (
     <div className={`${STICKY_BAR} flex flex-col gap-3`}>
-      <header className="flex items-start gap-2">
-        <Button variant="ghost" size="icon-sm" aria-label={backLabel} onClick={onBack}>
-          <ArrowLeftIcon />
-        </Button>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="truncate font-heading text-base font-medium">{title}</h2>
-          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+      <header className="flex flex-col gap-0.5">
+        <div className="flex items-center gap-2">
+          {!backInHeader && (
+            <Button variant="ghost" size="icon-sm" aria-label={backLabel} onClick={onBack}>
+              <ArrowLeftIcon />
+            </Button>
+          )}
+          <h2 className="min-w-0 flex-1 truncate font-heading text-base font-medium">{title}</h2>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {/* Under the title row, so the actions do not squeeze it into a narrow column. */}
+        {subtitle && (
+          <p className={`text-sm text-muted-foreground ${backInHeader ? "" : "pl-10"}`}>
+            {subtitle}
+          </p>
+        )}
       </header>
       {tabs ?? <div className="h-1" />}
     </div>

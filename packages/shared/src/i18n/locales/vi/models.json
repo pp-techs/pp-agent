@@ -30,7 +30,7 @@
     "automatic": "Tự động",
     "notAvailable": "{{modelId}} (không khả dụng)",
     "needsKey": "{{name}} (cần khóa)",
-    "hint": "Dùng để đặt tên cuộc trò chuyện và ghi nhớ trong nền. Tự động sẽ dùng mô hình rẻ nhất của nhà cung cấp mà cuộc trò chuyện đang dùng."
+    "hint": "Dùng đặt tên và ghi nhớ. Tự động chọn model rẻ nhất."
   },
   "modelCount_other": "{{count}} mô hình",
   "apiTypes": {
@@ -102,7 +102,7 @@
     },
     "requiresKey": {
       "label": "Gateway này cần khóa API",
-      "description": "Hãy tắt với các điểm cuối cục bộ như Ollama, LM Studio hoặc vLLM không dùng khóa."
+      "description": "Tắt với máy chủ cục bộ như Ollama."
     },
     "apiKey": {
       "label": "Khóa API",

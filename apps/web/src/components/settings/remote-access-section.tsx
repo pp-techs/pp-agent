@@ -473,7 +473,7 @@ function DeviceView() {
           {t("remote.thisDevice.description", { name: deviceName ?? "" })}
         </ItemDescription>
       </ItemContent>
-      <ItemActions>
+      <ItemActions className="max-sm:basis-full max-sm:justify-end">
         <Button
           variant="outline"
           size="sm"

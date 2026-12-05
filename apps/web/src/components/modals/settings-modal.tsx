@@ -38,7 +38,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { SettingsSubPageProvider } from "@/components/settings/settings-subpage";
+import {
+  SettingsBackProvider,
+  SettingsSubPageProvider,
+} from "@/components/settings/settings-subpage";
 import { isWebApp } from "@/lib/bridge";
 
 type SectionComponent = React.ComponentType<{ bridge: DesktopBridge; initialTab?: string }>;
@@ -226,6 +229,8 @@ function SettingsPanes({
   const [subPage, setSubPage] = React.useState<string | null>(null);
   // Bumped by the breadcrumb to remount the section, which returns it to its list.
   const [resetCount, setResetCount] = React.useState(0);
+  // The open editor's own way back (it asks before dropping changes), for the phone's arrow.
+  const backRef = React.useRef<(() => void) | null>(null);
   const current = SECTIONS.find((section) => section.id === active) ?? null;
 
   // A phone shows one level at a time: the list of sections, or one section with a way back.
@@ -240,7 +245,9 @@ function SettingsPanes({
               aria-label={t("modal.back")}
               onClick={() => {
                 // A sub page (an editor, a channel) goes back to its section first.
-                if (subPage !== null) (setAskedTab(undefined), setResetCount((count) => count + 1));
+                if (backRef.current) backRef.current();
+                else if (subPage !== null)
+                  (setAskedTab(undefined), setResetCount((count) => count + 1));
                 else setActive(null);
               }}
             >
@@ -264,15 +271,17 @@ function SettingsPanes({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),1rem)]">
           {current ? (
             <div className="px-4 pt-4">
-              <SettingsSubPageProvider value={setSubPage}>
-                <React.Suspense fallback={<SectionFallback />}>
-                  <current.Component
-                    key={`${current.id}-${resetCount}`}
-                    bridge={bridge}
-                    initialTab={askedTab}
-                  />
-                </React.Suspense>
-              </SettingsSubPageProvider>
+              <SettingsBackProvider value={backRef}>
+                <SettingsSubPageProvider value={setSubPage}>
+                  <React.Suspense fallback={<SectionFallback />}>
+                    <current.Component
+                      key={`${current.id}-${resetCount}`}
+                      bridge={bridge}
+                      initialTab={askedTab}
+                    />
+                  </React.Suspense>
+                </SettingsSubPageProvider>
+              </SettingsBackProvider>
             </div>
           ) : (
             <nav aria-label={t("modal.sidebarLabel")} className="p-2">
