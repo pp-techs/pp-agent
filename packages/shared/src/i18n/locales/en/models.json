@@ -30,7 +30,7 @@
     "automatic": "Automatic",
     "notAvailable": "{{modelId}} (not available)",
     "needsKey": "{{name}} (needs key)",
-    "hint": "Names conversations and keeps memory in the background. Automatic uses the cheapest model of the conversation's provider."
+    "hint": "For titles and memory. Automatic picks the cheapest from the chat model's provider, else the chat model."
   },
   "modelCount_one": "{{count}} model",
   "modelCount_other": "{{count}} models",
@@ -103,7 +103,7 @@
     },
     "requiresKey": {
       "label": "This gateway needs an API key",
-      "description": "Turn off for local endpoints such as Ollama, LM Studio or vLLM that take no key."
+      "description": "Off for local servers such as Ollama."
     },
     "apiKey": {
       "label": "API key",

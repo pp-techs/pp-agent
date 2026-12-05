@@ -119,7 +119,7 @@
   },
   "agentsSection": {
     "title": "Agent",
-    "description": "Các trợ lý được thiết lập cho từng loại công việc: có quy tắc, công cụ, kỹ năng, mô hình và thư mục riêng. Chọn một Agent cho mỗi cuộc trò chuyện từ khung nhập tin nhắn.",
+    "description": "Trợ lý có quy tắc, công cụ và model riêng.",
     "newAgent": "Agent mới",
     "loadError": "Không thể tải danh sách Agent của bạn",
     "copyName": "{{name}} (bản sao)",
@@ -150,7 +150,7 @@
     "editTitle": "Chỉnh sửa Agent",
     "editNamed": "Chỉnh sửa “{{name}}”",
     "backToAgents": "Quay lại danh sách Agent",
-    "subtitleDefault": "Agent có sẵn. Bạn có thể chỉnh sửa nhưng không thể xóa.",
+    "subtitleDefault": "Có sẵn, không xoá được.",
     "subtitle": "Agent là một trợ lý được thiết lập cho một loại công việc.",
     "openError": "Không thể mở Agent này",
     "notFound": {
@@ -164,7 +164,7 @@
       "description": {
         "label": "Mô tả",
         "placeholder": "Hỗ trợ bộ phận tài chính với báo cáo cuối tháng và các câu hỏi về chi phí.",
-        "help": "Hiển thị trong danh sách Agent và ở đầu cuộc trò chuyện mới."
+        "help": "Hiện trong danh sách trợ lý và khi mở chat mới."
       },
       "instructions": {
         "placeholder": "Bạn hỗ trợ bộ phận tài chính chốt sổ cuối tháng.\n- Trả lời bằng các gạch đầu dòng ngắn gọn.\n- Luôn nói rõ một con số lấy từ tệp nào.\n- Không sửa các bảng tính gốc; hãy lưu kết quả thành tệp mới.",
@@ -176,7 +176,7 @@
       "nameTaken": "Đã có Agent khác dùng tên này."
     },
     "model": {
-      "description": "Khi bạn chọn Agent này, cuộc trò chuyện sẽ chuyển sang mô hình này. Các cuộc trò chuyện mới với Agent này cũng bắt đầu bằng mô hình đó.",
+      "description": "Chọn trợ lý này thì chat chuyển sang model này.",
       "keep": "Giữ mô hình của cuộc trò chuyện"
     },
     "checklist": {
@@ -211,7 +211,7 @@
     },
     "starterPrompts": {
       "legend": "Gợi ý khởi đầu",
-      "description": "Các nút hiển thị trong cuộc trò chuyện mới với Agent này. Nhấp vào một nút để gửi ngay.",
+      "description": "Bấm một lần ở chat mới là gửi.",
       "inputLabel": "Gợi ý khởi đầu {{number}}",
       "placeholder": "Tổng hợp chi phí tháng này theo từng nhóm",
       "remove": "Xóa gợi ý khởi đầu {{number}}",
@@ -220,7 +220,7 @@
     "memory": {
       "legend": "Bộ nhớ",
       "label": "Dùng bộ nhớ dài hạn",
-      "description": "Thêm các ghi chú đã lưu vào cuộc trò chuyện của agent này và cho phép nó lưu ghi chú mới."
+      "description": "Cho trợ lý này đọc và lưu ghi chú."
     },
     "tabs": {
       "general": "Chung",
@@ -255,7 +255,7 @@
     "editTitle": "Chỉnh sửa không gian làm việc",
     "editNamed": "Chỉnh sửa “{{name}}”",
     "backToWorkspaces": "Quay lại danh sách không gian làm việc",
-    "subtitleBuiltIn": "Không gian làm việc có sẵn. Bạn có thể chỉnh sửa nhưng không thể xóa.",
+    "subtitleBuiltIn": "Có sẵn, không xoá được.",
     "subtitle": "Không gian làm việc nhóm các cuộc trò chuyện quanh một thư mục, với quy tắc và mặc định riêng.",
     "openError": "Không thể mở không gian làm việc này",
     "notFound": {
@@ -278,8 +278,8 @@
     },
     "folder": {
       "legend": "Thư mục",
-      "descriptionFixed": "Nơi các cuộc trò chuyện trong không gian làm việc này làm việc và lưu tệp. Không thể thay đổi sau khi không gian làm việc được tạo.",
-      "descriptionNew": "Nơi các cuộc trò chuyện trong không gian làm việc này làm việc và lưu tệp. Chỉ chọn một lần; không thể thay đổi sau này.",
+      "descriptionFixed": "Nơi chat lưu tệp. Không đổi được.",
+      "descriptionNew": "Nơi chat lưu tệp. Không đổi được về sau.",
       "none": "Chưa chọn thư mục",
       "choose": "Chọn…",
       "required": "Hãy chọn một thư mục cho không gian làm việc.",
@@ -294,7 +294,7 @@
     },
     "defaults": {
       "legend": "Mặc định cho cuộc trò chuyện mới",
-      "description": "Tác nhân mà chat mới trong không gian làm việc này bắt đầu cùng. Bạn vẫn đổi được ngay trong chat.",
+      "description": "Thiết lập ban đầu cho chat mới.",
       "agent": "Agent",
       "agentInherit": "Agent bạn chọn gần nhất"
     },

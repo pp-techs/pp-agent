@@ -50,7 +50,7 @@
       "title": "Tools",
       "description": "Choose what the agent may do on its own and what it must ask you about first."
     },
-    "policyHelp": "<strong>Automatic</strong> lets tools that only look at things run freely and asks before anything that changes something. <strong>Off</strong> hides the tool from the agent completely.",
+    "policyHelp": "<strong>Automatic</strong> asks before changes. <strong>Off</strong> hides the tool.",
     "policy": {
       "auto": "Automatic",
       "ask": "Always ask",
@@ -129,7 +129,7 @@
     "yolo": {
       "enable": {
         "label": "Yolo mode",
-        "description": "Skips the approval step for every tool that is already allowed, including the shell once “Allow shell commands” is on, and the first-use check for apps the “Use apps on this computer” tool opens. It does not turn anything on by itself."
+        "description": "Runs every allowed tool without asking."
       },
       "confirm": {
         "title": "Turn on yolo mode?",
@@ -204,7 +204,7 @@
       "title": "No skills yet",
       "description": "Write your own, or import one from GitHub or someone who shared it with you (a folder, .zip, or .skill file)."
     },
-    "usageHint": "The agent picks a matching skill on its own. To use one yourself, type <kbd>/skill:name</kbd> in the chat, for example <kbd>/skill:{{example}}</kbd>.",
+    "usageHint": "The agent picks skills itself, or type <kbd>/skill:{{example}}</kbd> in the chat.",
     "toast": {
       "none": "No skills were found there.",
       "added": "Skill “{{name}}” added",

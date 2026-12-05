@@ -679,9 +679,10 @@ export function ConnectorsSection({ bridge }: { bridge: DesktopBridge }) {
       )}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-        <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
+        {/* A phone shows every category, on as many lines as it takes, instead of scrolling. */}
+        <TabsList className="max-w-full justify-start max-sm:h-auto! max-sm:w-full max-sm:flex-wrap">
           {(["all", ...shownCategories] as const).map((value) => (
-            <TabsTrigger key={value} value={value} className="px-3">
+            <TabsTrigger key={value} value={value} className="px-3 max-sm:h-7 max-sm:flex-none">
               {t(`connectors.categories.${value}`)}
             </TabsTrigger>
           ))}

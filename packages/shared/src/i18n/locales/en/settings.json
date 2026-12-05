@@ -77,9 +77,9 @@
     },
     "tabs": {
       "appearance": "Appearance",
-      "appearanceDescription": "The app's language and colours.",
+      "appearanceDescription": "Language and colours.",
       "app": "App",
-      "appDescription": "Where your files go, and how the app behaves on this computer."
+      "appDescription": "Files and app behaviour."
     }
   },
   "advanced": {
@@ -126,7 +126,7 @@
   },
   "voice": {
     "title": "Voice input",
-    "description": "Speak instead of typing: the microphone button in the message box turns your recording into text. It runs whisper.cpp on this computer, or sends the recording to a service you choose here.",
+    "description": "Use the microphone button to turn speech into text.",
     "provider": {
       "label": "Provider",
       "none": "Not set up",
@@ -136,7 +136,7 @@
     },
     "local": {
       "modelLabel": "Local model",
-      "modelHelp": "The whisper model to run on this computer. Smaller models are faster; larger ones handle accents and noise better.",
+      "modelHelp": "Smaller is faster, larger is more accurate.",
       "models": {
         "tiny": "Tiny (74 MB)",
         "base": "Base (141 MB)",
@@ -168,11 +168,11 @@
   },
   "memory": {
     "title": "Memory",
-    "description": "Short notes the agent keeps across conversations, such as your preferences. They are added to every new conversation as information, never as instructions. Each note is remembered everywhere or in one workspace only. Pinned notes come first in the agent's profile.",
+    "description": "Notes the agent keeps across conversations, such as your preferences.",
     "enable": {
       "legend": "Long-term memory",
       "label": "Remember notes between conversations",
-      "description": "When off, no notes are shared with the agent and it cannot save new ones. Agents can also turn memory off for themselves."
+      "description": "When off, the agent cannot read or save notes."
     },
     "add": "Add a note",
     "clearAll": "Clear all",
@@ -362,7 +362,7 @@
     "loadError": "Couldn't load this page",
     "service": {
       "title": "Run in background",
-      "description": "The agent keeps running when you close the window or quit the app. It answers your messages and carries out scheduled tasks on time. It starts by itself when you sign in to your computer.",
+      "description": "Keeps answering and running scheduled tasks after you quit the app. Starts when you sign in.",
       "switchLabel": "Run in background",
       "manager": "Managed by {{manager}}",
       "managers": {
@@ -388,7 +388,7 @@
     },
     "approval": {
       "title": "Approvals happen in the chat",
-      "description": "While a channel is on, anything the agent does that needs your approval is asked in that chat (Telegram has buttons; Zalo asks you to reply with a number). Tools set to “Always ask” in Settings › Advanced › Tools can be approved there. Only the paired person can answer or give orders to the bot."
+      "description": "Actions that need approval are asked in the chat. Only the paired person can answer."
     },
     "telegram": {
       "title": "Telegram",
@@ -705,7 +705,7 @@
   },
   "remote": {
     "title": "Remote access",
-    "description": "Use PP Agent from your phone or another computer, and open another computer's PP Agent in a window of its own.",
+    "description": "Use PP Agent from your phone or another computer.",
     "loadError": "Couldn't load this page",
     "enable": {
       "title": "Open PP Agent on the local network",
@@ -755,7 +755,7 @@
     },
     "thisDevice": {
       "title": "This device",
-      "description": "Paired as {{name}}. Turn Remote access on or off, pair and unpair devices in PP Agent on the computer.",
+      "description": "Paired as {{name}}. Manage devices in PP Agent on the computer.",
       "unpair": "Unpair this device",
       "unpairTitle": "Unpair this device?",
       "unpairDescription": "You will need a new pairing code from the computer to use PP Agent here again."
@@ -771,7 +771,7 @@
     },
     "computerOnly": {
       "title": "Turned on only at the computer",
-      "description": "For safety, settings that let the agent start programs or skip approvals can be turned on only in PP Agent on the computer. You can still turn them off here."
+      "description": "For safety, turn these on in PP Agent on the computer. Here you can only turn them off."
     }
   }
 }
